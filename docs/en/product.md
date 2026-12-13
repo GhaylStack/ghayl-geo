@@ -30,7 +30,7 @@ Every POST includes revision. A 409 calls for review and reload. A 422 can indic
 
 ## Photos and device location
 
-With Inspect and Files.Upload, select one private JPEG or PNG up to 5 MiB. Files reserves, uploads and finalizes the object for GeoAsset and the selected asset UUID. The inspection stores its file UUID as attachment. A fresh download request checks live access. An issued signed URL remains usable until its configured expiry. Retry a failed inspection before uploading again. Independently monitor orphaned uploads. The location button requests one device fix, shows time and accuracy and never changes an asset automatically.
+With Inspect and Files.Upload, select one private JPEG or PNG up to 5 MiB. Files reserves, uploads and finalizes the object for GeoAsset and the selected asset UUID. The inspection stores its file UUID as attachment. Remove EXIF, comments and embedded profiles before upload. Each side is limited to 8,192 pixels and total area to 16 megapixels. The server decodes a separate private copy and preserves the original accepted bytes. Use authenticated GET /api/v1/files/{id}/evidence after linking the inspection. Every download checks current access. Geo no longer issues signed download links. Retry a failed inspection before uploading again. Independently monitor orphaned uploads. The location button requests one device fix, shows time and accuracy and never changes an asset automatically.
 
 ## Disconnected visits
 

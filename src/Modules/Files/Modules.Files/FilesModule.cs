@@ -93,6 +93,7 @@ public sealed class FilesModule : IModule
         group.MapRestoreFileEndpoint();              // POST  /{id}/restore  (literal verb path)
 
         group.MapFinalizeUploadEndpoint();           // POST  /{id}/finalize
+        group.MapPrivateEvidenceEndpoint();
         group.MapGetFileDownloadUrlEndpoint();       // GET   /{id}/url
         group.MapChangeFileVisibilityEndpoint();     // PATCH /{id}/visibility
         group.MapGetFileMetadataEndpoint();          // GET   /{id}

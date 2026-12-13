@@ -52,5 +52,6 @@ public sealed record FileAccessContext(
 /// <summary>Optional owner-specific content check before an upload becomes available.</summary>
 public interface IFileContentPolicy
 {
+    Task<bool> CanDownloadAsync(FileAccessContext context, string userId, CancellationToken cancellationToken);
     Task<bool> AcceptAsync(string type, long length, Stream stream, CancellationToken cancellationToken);
 }

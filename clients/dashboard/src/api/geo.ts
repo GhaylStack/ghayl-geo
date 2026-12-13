@@ -46,3 +46,14 @@ export async function exportAssets(filters: Filters) {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+
+export async function downloadEvidence(id: string) {
+  const blob = await apiFetch<Blob>("/api/v1/files/" + encodeURIComponent(id) + "/evidence", {
+    responseType: "blob", cache: "no-store",
+  });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = blob.type === "image/png" ? "evidence.png" : "evidence.jpg";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}

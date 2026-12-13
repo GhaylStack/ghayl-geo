@@ -45,7 +45,7 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
         saved.EnsureSuccessStatusCode();
         var id = (await saved.DeserializeAsync<JsonElement>()).GetProperty("data").GetProperty("assets")[0].GetProperty("id").GetGuid();
         (await admin.GetStringAsync(Prefix + "/workspace")).ShouldNotContain(code);
-        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVQI12NkYPjPwMDAwMDAxAADABErAQPyz1XMAAAAAElFTkSuQmCC");
         const string files = "/api/v1/files";
         var photo = new { ownerType = "GeoAsset", ownerId = id, fileName = "point.png", contentType = "image/png",
             sizeBytes = bytes.Length, visibility = 1, category = "Image" };
@@ -54,22 +54,43 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
         using var raw = new HttpClient();
         async Task<Guid> Upload(byte[] body, HttpStatusCode expected)
         {
-            var response = await admin.PostAsJsonAsync(files + "/upload-url", photo);
+            var response = await admin.PostAsJsonAsync(files + "/upload-url", photo with { sizeBytes = body.Length });
             response.EnsureSuccessStatusCode();
             var ticket = await response.DeserializeAsync<PresignedUploadResponse>();
             using var content = new ByteArrayContent(body);
             content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
             (await raw.PutAsync(ticket.UploadUrl, content)).EnsureSuccessStatusCode();
             (await admin.PostAsync($"{files}/{ticket.FileAssetId}/finalize", null)).StatusCode.ShouldBe(expected);
+            if (expected == HttpStatusCode.OK)
+            {
+                // A stale writer can still PUT to the staging key. The approved copy must stay unchanged.
+                using var stale = new ByteArrayContent(new byte[body.Length]);
+                stale.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                (await raw.PutAsync(ticket.UploadUrl, stale)).EnsureSuccessStatusCode();
+            }
             return ticket.FileAssetId;
         }
         await Upload(new byte[bytes.Length], HttpStatusCode.BadRequest);
+        await Upload(bytes[..^1], HttpStatusCode.BadRequest);
+        await Upload(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAC3RFWHRDb21tZW50AEdQU7mGBZEAAAAVSURBVAjXY2Rg+M/AwMDAwMDEAAMAESsBA/LPVcwAAAAASUVORK5CYII="), HttpStatusCode.BadRequest);
         var attachment = await Upload(bytes, HttpStatusCode.OK);
+        var url = $"{files}/{attachment}/evidence";
+        (await viewer.GetAsync(url)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await viewer.GetAsync($"{files}/{attachment}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await admin.GetAsync(url)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         var command = new { revision = 1, id, requestId = Guid.NewGuid(), condition = "repair", note = "فحص", attachment };
         var update = Prefix + "/update" + scope;
         (await viewer.PostAsJsonAsync(update, command)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        for (int n = 0; n < 3; n++)
-            (await admin.PostAsJsonAsync(update, command)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var foreignUnit = await OrganizationScenario.UnitAsync(admin, await OrganizationScenario.TypeAsync(admin));
+        using var foreign = await admin.PostAsJsonAsync($"{Prefix}/manage?unit={foreignUnit}",
+            new { revision = 0, code = "Wrong", label = "Other", category = "Site", longitude = 58, latitude = 23 });
+        foreign.EnsureSuccessStatusCode();
+        var foreignId = (await foreign.DeserializeAsync<JsonElement>()).GetProperty("data").GetProperty("assets")[0].GetProperty("id").GetGuid();
+        (await admin.PostAsJsonAsync($"{Prefix}/update?unit={foreignUnit}", command with { id = foreignId }))
+            .StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => admin.PostAsJsonAsync(update, command)));
+        foreach (var attempt in attempts) attempt.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.PostAsJsonAsync(update, command)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await admin.PostAsJsonAsync(update, command with { note = "changed" })).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var state = await viewer.GetFromJsonAsync<JsonElement>(read);
         state.GetProperty("data").GetProperty("inspections").GetArrayLength().ShouldBe(1);
@@ -85,12 +106,17 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
         (await admin.PostAsJsonAsync(relocate, move with { latitude = 24m })).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var moved = await viewer.GetFromJsonAsync<JsonElement>(read);
         moved.GetProperty("data").GetProperty("changes")[0].GetProperty("previousLongitude").GetDecimal().ShouldBe(58.4059m);
-        var url = $"{files}/{attachment}/url";
-        var download = await viewer.GetFromJsonAsync<PresignedDownloadResponse>(url);
-        (await raw.GetByteArrayAsync(download!.Url)).ShouldBe(bytes);
+        (await viewer.GetAsync($"{files}/{attachment}/url")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using var download = await viewer.GetAsync(url);
+        download.EnsureSuccessStatusCode();
+        download.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        (await download.Content.ReadAsByteArrayAsync()).ShouldBe(bytes);
+        (await viewer.GetAsync($"{files}/{attachment}")).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await admin.PostAsync($"/api/v1/organizations/units/{unit}/grants/{grant}/revoke", null)).EnsureSuccessStatusCode();
         (await viewer.GetAsync(read)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await viewer.GetAsync(url)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await viewer.GetAsync($"{files}/{attachment}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await admin.GetByteArrayAsync(url)).ShouldBe(bytes);
     }
 
     [Fact]

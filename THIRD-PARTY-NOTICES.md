@@ -46,3 +46,7 @@ Finbuckle.MultiTenant 10.2.0 is Apache-2.0. The two EF Core adapters are compile
 The Terraform CLI is optional. HashiCorp distributes its current CLI under BUSL-1.1 with an additional use grant. Review [HashiCorp licensing](https://www.hashicorp.com/en/license) before using it in a competing hosted offering. Running this kit locally requires no paid NuGet or npm subscription. Cloud resources, store distribution and optional hosted services may have separate charges.
 
 The source kit uses Playwright for PDF rendering. The supplied showcase and brand artwork are separate from third-party library licenses. Keep the attribution and applicable source offers for redistributed MPL components. Review the individual package files flagged in the inventories before shipping binaries.
+
+## Geo evidence decoder
+
+SkiaSharp 4.159.0 and SkiaSharp.NativeAssets.Linux.NoDependencies, Win32 and macOS 4.159.0 use the [MIT license](licenses/packages/SkiaSharp-4.159.0/LICENSE.txt). Retain the [native third-party notices](licenses/packages/SkiaSharp-4.159.0/THIRD-PARTY-NOTICES.txt) with distributed binaries. [Upstream](https://github.com/mono/SkiaSharp).

@@ -36,7 +36,7 @@ public sealed class GetFileDownloadUrlQueryHandler(
             ?? throw new NotFoundException("file not found").Localized<FilesResources>("Files.FileNotFound");
 
         var ctx = new FileAccessContext(f.Id, f.OwnerType, f.OwnerId, f.CreatedByUserId, (int)f.Visibility);
-        if ((policy.RequiresPrivateFiles && f.Status != FileAssetStatus.Available) ||
+        if (policy is IFileContentPolicy || (policy.RequiresPrivateFiles && f.Status != FileAssetStatus.Available) ||
             !await policy.CanReadAsync(ctx, userId, cancellationToken).ConfigureAwait(false))
         {
             throw new NotFoundException("file not found").Localized<FilesResources>("Files.FileNotFound");

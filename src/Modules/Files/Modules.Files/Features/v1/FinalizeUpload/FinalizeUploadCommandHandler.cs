@@ -87,19 +87,29 @@ public sealed partial class FinalizeUploadCommandHandler(
                 .Localized<FilesResources>("Files.ContentTypeMismatch");
         }
 
+        string? stagingKey = null;
         if (policies?.Resolve(asset.OwnerType) is Contracts.IFileContentPolicy content)
         {
-            var file = await storage.DownloadAsync(asset.StorageKey, cancellationToken).ConfigureAwait(false)
+            // A signed PUT can remain valid after finalization. Validate a server-only copy and
+            // reference that exact key, never the client-writable staging location.
+            stagingKey = asset.StorageKey;
+            var sealedKey = StorageKeyBuilder.Build(tenantId, asset.OwnerType, asset.Id,
+                Guid.NewGuid().ToString("N") + Path.GetExtension(asset.FileName), DateTimeOffset.UtcNow, Visibility.Private);
+            await storage.CopyAsync(stagingKey, sealedKey, cancellationToken).ConfigureAwait(false);
+            var file = await storage.DownloadAsync(sealedKey, cancellationToken).ConfigureAwait(false)
                 ?? throw new CustomException("Missing upload", (IEnumerable<string>?)null, HttpStatusCode.Conflict);
             await using var stream = file.Stream;
-            if (!await content.AcceptAsync(asset.ContentType, head.SizeBytes, stream, cancellationToken).ConfigureAwait(false))
+            if (file.ContentType != asset.ContentType || file.ContentLength != head.SizeBytes || head.SizeBytes != asset.SizeBytes ||
+                !await content.AcceptAsync(asset.ContentType, head.SizeBytes, stream, cancellationToken).ConfigureAwait(false))
             {
-                await storage.RemoveAsync(asset.StorageKey, cancellationToken).ConfigureAwait(false);
+                await storage.RemoveAsync(sealedKey, cancellationToken).ConfigureAwait(false);
+                await storage.RemoveAsync(stagingKey, cancellationToken).ConfigureAwait(false);
                 db.FileAssets.Remove(asset);
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 throw new CustomException("Invalid file", (IEnumerable<string>?)null, HttpStatusCode.BadRequest)
                     .Localized<FilesResources>("Files.ContentTypeMismatch");
             }
+            asset.RelocateStorage(sealedKey);
         }
 
         var scanResult = await scanner.ScanAsync(asset.StorageKey, cancellationToken).ConfigureAwait(false);
@@ -109,6 +119,12 @@ public sealed partial class FinalizeUploadCommandHandler(
         await quotas.RecordAsync(tenantId, QuotaResource.StorageBytes, head.SizeBytes, cancellationToken).ConfigureAwait(false);
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        if (stagingKey is not null)
+        {
+            try { await storage.RemoveAsync(stagingKey, cancellationToken).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { LogCleanupDeferred(logger, ex, asset.Id); }
+        }
 
         var correlationId = Activity.Current?.Id ?? Guid.NewGuid().ToString();
 
@@ -158,6 +174,9 @@ public sealed partial class FinalizeUploadCommandHandler(
             return asset;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Unable to remove staging object for {FileAssetId}")]
+    private static partial void LogCleanupDeferred(ILogger logger, Exception exception, Guid fileAssetId);
 
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "[Files] finalized file {FileAssetId} but could not move it from legacy key {StorageKey}; it stays there until the legacy-key migration moves it")]

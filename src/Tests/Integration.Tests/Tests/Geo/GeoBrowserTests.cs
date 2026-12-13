@@ -35,33 +35,40 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         app.MapGet("/geo", () => Microsoft.AspNetCore.Http.Results.File(Path.Combine(dist, "index.html"), "text/html"));
         await app.StartAsync();
         using var playwright = await Playwright.CreateAsync();
-        await using var browser = await playwright.Chromium.LaunchAsync();
-        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
+        using var profile = new BrowserProfile();
+        Task<IBrowserContext> StartAsync(bool offline) => playwright.Chromium.LaunchPersistentContextAsync(
+            profile.Directory.FullName, new() { Headless = true, Offline = offline, ViewportSize = new() { Width = 390, Height = 844 } });
+        await using var first = await StartAsync(false);
+        var page = first.Pages[0];
         var origin = app.Urls.Single();
         var externalRequests = new System.Collections.Concurrent.ConcurrentBag<string>();
-        page.Request += (_, request) =>
-        {
-            var url = new Uri(request.Url);
-            if (url.Scheme is "http" or "https" && !url.IsLoopback) externalRequests.Add(url.Host);
-        };
         using var api = factory.CreateClient();
-        // Forward the browser's actual credentials and body to the in-process ASP.NET test server.
-        await page.RouteAsync(origin + "/api/v1/**", async route =>
+        async Task ConfigureAsync(IPage target)
         {
-            var request = route.Request;
-            if (request.Url.Contains("/realtime/", StringComparison.Ordinal) || request.Url.Contains("/sse/", StringComparison.Ordinal))
+            target.Request += (_, request) =>
             {
-                await route.AbortAsync();
-                return;
-            }
-            using var message = new HttpRequestMessage(new HttpMethod(request.Method), new Uri(request.Url).PathAndQuery);
-            foreach (var key in new[] { "authorization", "tenant" })
-                if (request.Headers.TryGetValue(key, out var value)) message.Headers.TryAddWithoutValidation(key, value);
-            if (request.PostData is string body) message.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-            using var response = await api.SendAsync(message);
-            await route.FulfillAsync(new() { Status = (int)response.StatusCode, Body = await response.Content.ReadAsStringAsync(),
-                ContentType = response.Content.Headers.ContentType?.MediaType ?? "application/json" });
-        });
+                var url = new Uri(request.Url);
+                if (url.Scheme is "http" or "https" && !url.IsLoopback) externalRequests.Add(url.Host);
+            };
+            // Forward the browser's actual credentials and body to the in-process ASP.NET test server.
+            await target.RouteAsync(origin + "/api/v1/**", async route =>
+            {
+                var request = route.Request;
+                if (request.Url.Contains("/realtime/", StringComparison.Ordinal) || request.Url.Contains("/sse/", StringComparison.Ordinal))
+                {
+                    await route.AbortAsync();
+                    return;
+                }
+                using var message = new HttpRequestMessage(new HttpMethod(request.Method), new Uri(request.Url).PathAndQuery);
+                foreach (var key in new[] { "authorization", "tenant" })
+                    if (request.Headers.TryGetValue(key, out var value)) message.Headers.TryAddWithoutValidation(key, value);
+                if (request.PostData is string body) message.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+                using var response = await api.SendAsync(message);
+                await route.FulfillAsync(new() { Status = (int)response.StatusCode, Body = await response.Content.ReadAsStringAsync(),
+                    ContentType = response.Content.Headers.ContentType?.MediaType ?? "application/json" });
+            });
+        }
+        await ConfigureAsync(page);
         await page.GotoAsync(origin + "/config.json");
         await page.EvaluateAsync(@"value => {
             localStorage.setItem('GhaylGeo.dashboard.accessToken',value);
@@ -70,6 +77,15 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         }", token.AccessToken);
         await page.GotoAsync(origin + "/geo");
         await page.Locator("main input[type=search]").Last.FillAsync(code);
+        await first.GrantPermissionsAsync([], new() { Origin = origin });
+        (await page.EvaluateAsync<string>("async () => (await navigator.permissions.query({name: 'geolocation'})).state"))
+            .ShouldBe("denied");
+        await page.Locator("summary", new() { HasText = "Register asset" }).ClickAsync();
+        var manual = page.Locator("input[placeholder='23.5880']");
+        await manual.FillAsync("23.5");
+        await page.GetByText("Show my location once", new() { Exact = true }).ClickAsync();
+        await page.GetByText("Location unavailable. Check device permission.", new() { Exact = true }).WaitForAsync();
+        await Assertions.Expect(manual).ToHaveValueAsync("23.5");
         await page.GetByText("Offline fieldwork", new() { Exact = true }).ClickAsync();
         var pass = Guid.NewGuid().ToString("N");
         await page.Locator("input[name=pass]").FillAsync(pass);
@@ -89,7 +105,18 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         externalRequests.ShouldBeEmpty();
         (await page.EvaluateAsync<string>("() => localStorage.getItem('GhaylGeo.dashboard.field.v1')"))
             .ShouldNotContain("زيارة");
-        await page.Context.SetOfflineAsync(false);
+        await first.CloseAsync();
+        await using var second = await StartAsync(true);
+        page = second.Pages[0];
+        await ConfigureAsync(page);
+        await page.GotoAsync(origin + "/geo-field/index.html");
+        (await page.EvaluateAsync<bool>("() => navigator.onLine")).ShouldBeFalse();
+        await page.Locator("input").FillAsync(pass);
+        await page.Locator("#open").ClickAsync();
+        foreach (var note in new[] { "زيارة أولى", "زيارة ثانية" })
+            await page.GetByText(note, new() { Exact = false }).WaitForAsync();
+        externalRequests.ShouldBeEmpty();
+        await second.SetOfflineAsync(false);
         await page.Locator("#sync").ClickAsync();
         await page.GetByText("Offline fieldwork", new() { Exact = true }).ClickAsync();
         for (int attempt = 0; attempt < 2; attempt++)
@@ -120,5 +147,11 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         await page.GetByText("Review and sync", new() { Exact = true }).ClickAsync();
         await page.GetByText("A point moved", new() { Exact = false }).WaitForAsync();
         (await admin.GetStringAsync(prefix + "/workspace")).ShouldNotContain("Pending review");
+    }
+
+    private sealed class BrowserProfile : IDisposable
+    {
+        public DirectoryInfo Directory { get; } = System.IO.Directory.CreateTempSubdirectory();
+        public void Dispose() => Directory.Delete(recursive: true);
     }
 }

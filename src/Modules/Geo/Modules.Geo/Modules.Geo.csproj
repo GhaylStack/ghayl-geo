@@ -7,6 +7,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+        <PackageReference Include="SkiaSharp" />
+        <PackageReference Include="System.IO.Hashing" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
         <ProjectReference Include="..\..\Auditing\Modules.Auditing.Contracts\Modules.Auditing.Contracts.csproj" />
         <ProjectReference Include="..\..\Files\Modules.Files.Contracts\Modules.Files.Contracts.csproj" />
         <ProjectReference Include="..\..\Identity\Modules.Identity.Contracts\Modules.Identity.Contracts.csproj" />

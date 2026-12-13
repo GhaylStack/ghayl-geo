@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiRequestError } from "@/lib/api-client";
 import { useFileUpload } from "@/hooks/use-file-upload";
-import { getFileDownloadUrl } from "@/api/files";
-import { readUnits, readWorkspace, saveWorkspace, type Edit, exportAssets, type Condition } from "@/api/geo";
+import { downloadEvidence, readUnits, readWorkspace, saveWorkspace, type Edit, exportAssets, type Condition } from "@/api/geo";
 
 const panel = "min-w-0 space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4";
 const choice = "block min-h-9 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-card)] px-2";
@@ -92,7 +91,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
     if (!(file instanceof File) || !file.name) return send();
     if (edit.route === "update") {
       setReading(true);
-      void photo.upload(file).then(asset => {
+      void photo.upload(new File([file], file.type === "image/png" ? "evidence.png" : "evidence.jpg", { type: file.type })).then(asset => {
         edit.attachment = asset.id;
         send();
       }).catch(() => setFileError(true)).finally(() => setReading(false));
@@ -261,11 +260,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
         {history.map((entry, index) => <p className="break-words" key={history.length - index}>
           {t(entry.condition)} · <bdi>{entry.note}</bdi> · <bdi>{entry.author}</bdi> · {new Date(entry.recorded).toLocaleString(i18n.language)}
           {entry.attachment && <Button variant="outline" onClick={() => {
-            void getFileDownloadUrl(entry.attachment!).then(({ url }) => {
-              const target = new URL(url);
-              if (target.protocol !== "https:" && !(target.protocol === "http:" && ["localhost","127.0.0.1"].includes(target.hostname))) throw new Error();
-              window.location.assign(target.href);
-            }).catch(() => setFileError(true));
+            void downloadEvidence(entry.attachment!).catch(() => setFileError(true));
           }}>{t("download")}</Button>}
         </p>)}
       </section>

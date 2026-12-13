@@ -39,7 +39,7 @@
   "import": "Import all points",
   "row": "Check feature number",
   "fileError": "File unavailable. Check access, size and format.",
-  "attach": "Private JPG or PNG · up to 5 MiB",
+  "attach": "Private JPG or PNG · remove EXIF and other metadata · up to 5 MiB, 16 MP",
   "download": "Download photo",
   "gps": "Show my location once",
   "gpsError": "Location unavailable. Check device permission.",

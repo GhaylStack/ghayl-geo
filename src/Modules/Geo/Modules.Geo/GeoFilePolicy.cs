@@ -19,7 +19,24 @@ internal sealed class GeoFilePolicy(GeoDbContext db, ICurrentUser caller, IUserP
         AllowedAsync(ownerId, currentUserId, true, cancellationToken);
 
     public Task<bool> CanReadAsync(FileAccessContext context, string currentUserId, CancellationToken cancellationToken) =>
-        context.Visibility == 1 ? AllowedAsync(context.OwnerId, currentUserId, false, cancellationToken) : Task.FromResult(false);
+        ReadAsync(context, currentUserId, allowUnboundOwner: true, cancellationToken);
+
+    public Task<bool> CanDownloadAsync(FileAccessContext context, string userId, CancellationToken cancellationToken) =>
+        ReadAsync(context, userId, allowUnboundOwner: false, cancellationToken);
+
+    private async Task<bool> ReadAsync(FileAccessContext context, string userId, bool allowUnboundOwner, CancellationToken cancellationToken)
+    {
+        if (context.Visibility != 1 || !await AllowedAsync(context.OwnerId, userId, false, cancellationToken).ConfigureAwait(false))
+            return false;
+        // The uploader needs metadata to bind the file to a new inspection.
+        if (allowUnboundOwner && context.CreatedByUserId == userId) return true;
+        var bound = JsonSerializer.Serialize(new
+        {
+            Inspections = new[] { new { AssetId = context.OwnerId, Attachment = context.FileAssetId } }
+        });
+        return await db.Workspaces.AnyAsync(row => row.TenantId == caller.GetTenant() &&
+            EF.Functions.JsonContains(row.Payload, bound), cancellationToken).ConfigureAwait(false);
+    }
 
     public Task<bool> CanDeleteAsync(FileAccessContext context, string currentUserId, CancellationToken cancellationToken) =>
         Task.FromResult(false);
@@ -45,14 +62,6 @@ internal sealed class GeoFilePolicy(GeoDbContext db, ICurrentUser caller, IUserP
             && (!write || await access.CanAccessAsync(unit.Value, GeoPermissions.Inspect, ct).ConfigureAwait(false)));
     }
 
-    public async Task<bool> AcceptAsync(string type, long length, Stream stream, CancellationToken cancellationToken)
-    {
-        if (length is < 16 or > 5_242_880 || type is not ("image/jpeg" or "image/png")) return false;
-        var header = new byte[16];
-        if (await stream.ReadAtLeastAsync(header, 16, false, cancellationToken).ConfigureAwait(false) != 16) return false;
-        return type == "image/jpeg"
-            ? header[0] == 255 && header[1] == 216 && header[2] == 255
-            : header.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
-                && header.AsSpan(12, 4).SequenceEqual("IHDR"u8);
-    }
+    public Task<bool> AcceptAsync(string type, long length, Stream stream, CancellationToken cancellationToken) =>
+        EvidenceImage.AcceptAsync(type, length, stream, cancellationToken);
 }

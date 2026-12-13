@@ -69,6 +69,16 @@ internal sealed class WorkspaceService(
         return Results.Json(Decode(row).Export(condition, category, q), contentType: "application/geo+json");
     }
 
+    private static IResult? Replay(UpdateWorkspace? inspection, string actor, WorkspaceRow? row, Workspace state)
+    {
+        if (inspection?.RequestId is not Guid key || state.Inspections.Find(i => i.RequestId == key) is not { } previous)
+            return null;
+        if (previous.Author != actor || previous.AssetId != inspection.Id || previous.Condition != inspection.Condition
+            || previous.Note != inspection.Note?.Trim() || previous.Attachment != inspection.Attachment)
+            return Results.Conflict();
+        return Results.Ok(new { revision = row!.Revision, data = state });
+    }
+
     internal async Task<IResult> ApplyAsync(long revision, Func<Workspace, string, bool>? edit, CancellationToken ct, string permission = GeoPermissions.Manage,
         UpdateWorkspace? inspection = null, ImportWorkspace? batch = null)
     {
@@ -76,13 +86,7 @@ internal sealed class WorkspaceService(
         if (actor is null || string.IsNullOrWhiteSpace(_tenantId) || !await AllowedAsync(permission, ct).ConfigureAwait(false)) return Results.Forbid();
         var row = await LoadAsync(ct).ConfigureAwait(false);
         var state = Decode(row);
-        if (inspection?.RequestId is Guid key && state.Inspections.Find(i => i.RequestId == key) is { } previous)
-        {
-            if (previous.Author != actor || previous.AssetId != inspection.Id || previous.Condition != inspection.Condition
-                || previous.Note != inspection.Note?.Trim() || previous.Attachment != inspection.Attachment)
-                return Results.Conflict();
-            return Results.Ok(new { revision = row!.Revision, data = state });
-        }
+        if (Replay(inspection, actor, row, state) is { } replay) return replay;
         if ((row?.Revision ?? 0) != revision) return Results.Conflict();
         if (inspection?.Attachment is Guid fileId)
         {
@@ -115,7 +119,11 @@ internal sealed class WorkspaceService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Results.Conflict();
+            if (inspection?.RequestId is null) return Results.Conflict();
+            // A simultaneous retry can race the first commit. Only acknowledge an identical persisted visit.
+            db.Entry(row).State = EntityState.Detached;
+            var committed = await LoadAsync(ct).ConfigureAwait(false);
+            return Replay(inspection, actor, committed, Decode(committed)) ?? Results.Conflict();
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
