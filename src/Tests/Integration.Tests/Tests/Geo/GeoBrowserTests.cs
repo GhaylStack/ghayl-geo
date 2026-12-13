@@ -132,6 +132,10 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         await page.GetByText("Show my location once", new() { Exact = true }).ClickAsync();
         await page.GetByText("Location reading is stale", new() { Exact = false }).WaitForAsync();
         await Assertions.Expect(manual).ToHaveValueAsync("23.5");
+        await page.EvaluateAsync("() => { navigator.geolocation.getCurrentPosition = success => success({timestamp: Date.now(), coords: {longitude: 57.5, latitude: 24.25, accuracy: 6.25}}); }");
+        await page.GetByText("Show my location once", new() { Exact = true }).ClickAsync();
+        await page.GetByText("57.500000 · 24.250000 · ±7 m", new() { Exact = false }).WaitForAsync();
+        await Assertions.Expect(manual).ToHaveValueAsync("23.5");
         (await admin.PostAsJsonAsync(prefix + "/relocate", new {
             id = targetId, revision = both.GetProperty("revision").GetInt64(),
             longitude = 58.41m, latitude = 23.59m, reason = "Changed before area download"

@@ -8,6 +8,7 @@ using Integration.Tests.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Identity;
 
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
 namespace Integration.Tests.Tests.Geo;
 
@@ -76,6 +77,8 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
         (await admin.GetStringAsync(Prefix + "/workspace")).ShouldNotContain(code);
         var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVQI12NkYPjPwMDAwMDAxAADABErAQPyz1XMAAAAAElFTkSuQmCC");
         const string files = "/api/v1/files";
+        if (Environment.GetEnvironmentVariable("Geo__EvidenceScanner") is { Length: > 0 } engine)
+            _factory.Services.GetRequiredService<IConfiguration>()["Geo:EvidenceScanner"].ShouldBe(engine);
         var photo = new { ownerType = "GeoAsset", ownerId = id, fileName = "point.png", contentType = "image/png",
             sizeBytes = bytes.Length, visibility = 1, category = "Image" };
         (await viewer.PostAsJsonAsync(files + "/upload-url", photo)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
