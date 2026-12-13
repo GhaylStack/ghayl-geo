@@ -18,7 +18,10 @@ public sealed class EvidenceImageTests
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVQI12NkYPjPwMDAwMDAxAADABErAQPyz1XMAAAAAElFTkSuQmCC");
         Assert.True(await Accept(png, type));
         Assert.False(await Accept(png, "image/jpeg"));
-        Assert.False(await Accept(png, type, 5_242_881));
+        // A disposed stream makes accidental reads above the limit fail the test.
+        using var unreadable = new MemoryStream(png);
+        unreadable.Dispose();
+        Assert.False(await EvidenceImage.AcceptAsync(type, 5_242_881, unreadable, TestContext.Current.CancellationToken));
         Assert.False(await Accept(png, type, png.Length - 1));
         Assert.False(await Accept(png, type, png.Length + 1));
         Assert.False(await Accept([.. png, 0], type));
