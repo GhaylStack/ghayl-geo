@@ -17,3 +17,6 @@ __pycache__/
 *.pyc
 *.pfx
 *.key
+
+# Local runtime audit delivery failures may contain sensitive request details.
+**/audit-dlq/
