@@ -48,3 +48,9 @@ public sealed record FileAccessContext(
     Guid? OwnerId,
     string CreatedByUserId,
     int Visibility);
+
+/// <summary>Optional owner-specific content check before an upload becomes available.</summary>
+public interface IFileContentPolicy
+{
+    Task<bool> AcceptAsync(string type, long length, Stream stream, CancellationToken cancellationToken);
+}

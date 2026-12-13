@@ -87,6 +87,21 @@ public sealed partial class FinalizeUploadCommandHandler(
                 .Localized<FilesResources>("Files.ContentTypeMismatch");
         }
 
+        if (policies?.Resolve(asset.OwnerType) is Contracts.IFileContentPolicy content)
+        {
+            var file = await storage.DownloadAsync(asset.StorageKey, cancellationToken).ConfigureAwait(false)
+                ?? throw new CustomException("Missing upload", (IEnumerable<string>?)null, HttpStatusCode.Conflict);
+            await using var stream = file.Stream;
+            if (!await content.AcceptAsync(asset.ContentType, head.SizeBytes, stream, cancellationToken).ConfigureAwait(false))
+            {
+                await storage.RemoveAsync(asset.StorageKey, cancellationToken).ConfigureAwait(false);
+                db.FileAssets.Remove(asset);
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                throw new CustomException("Invalid file", (IEnumerable<string>?)null, HttpStatusCode.BadRequest)
+                    .Localized<FilesResources>("Files.ContentTypeMismatch");
+            }
+        }
+
         var scanResult = await scanner.ScanAsync(asset.StorageKey, cancellationToken).ConfigureAwait(false);
         asset.MarkAvailable(head.SizeBytes, scanResult);
 

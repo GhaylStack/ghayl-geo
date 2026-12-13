@@ -5,6 +5,8 @@ import { useAuth } from "@/auth/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiRequestError } from "@/lib/api-client";
+import { useFileUpload } from "@/hooks/use-file-upload";
+import { getFileDownloadUrl } from "@/api/files";
 import { readUnits, readWorkspace, saveWorkspace, type Edit, exportAssets, type Condition } from "@/api/geo";
 
 const panel = "min-w-0 space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4";
@@ -60,6 +62,17 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const download = useMutation({ mutationFn: exportAssets });
   const canInspect = permissions.includes("Permissions.Geo.Workspace.Inspect");
   const canExport = permissions.includes("Permissions.Geo.Workspace.Export");
+  const latest = new Map(query.data?.data.inspections.map(item => [item.assetId, item.condition]));
+  const term = q.trim().toUpperCase();
+  const visible = (query.data?.data.assets ?? []).filter(asset =>
+    (!category || asset.category === category) &&
+    (asset.code.toUpperCase().includes(term) || asset.label.toUpperCase().includes(term)) &&
+    (filter === "all" || (latest.get(asset.id) ?? "unknown") === filter));
+  const selected = visible.find(asset => asset.id === selection) ?? visible[0];
+  const photo = useFileUpload({ ownerType: "GeoAsset", ownerId: selected?.id, category: "Image",
+    allowedExtensions: [".jpg", ".jpeg", ".png"], maxBytes: 5_242_880 });
+  const [preview, setPreview] = useState<{ collection: unknown; rows: string[][] }>();
+  const [retry, setRetry] = useState<{ edit: Edit; revision: number }>();
   if (query.isError) return <div role="alert">{t("loadFailed")} <Button onClick={() => void query.refetch()}>{t("retry")}</Button></div>;
   if (!query.data) return <p role="status">{t("loading")}</p>;
   const { data, revision } = query.data;
@@ -70,34 +83,48 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
     const values = new FormData(form);
     const edit = build(values);
     setFileError(false);
-    const send = () => save.mutate({ unit, revision, edit }, { onSuccess: () => form.reset() });
+    const send = () => {
+      if (edit.route === "update") setRetry({ edit, revision });
+      save.mutate({ unit, revision, edit }, { onSuccess: () => { setRetry(undefined); form.reset(); } });
+    };
     const file = values.get("file");
     if (!(file instanceof File) || !file.name) return send();
-    if (file.size > (edit.route === "import" ? 2_000_000 : 8192)) return setFileError(true);
-    setReading(true);
-    void file.arrayBuffer().then(buffer => {
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-      if (edit.route === "import") edit.collection = JSON.parse(text);
-      if (edit.route === "update") edit.attachment = text;
-      send();
-    }).catch(() => setFileError(true)).finally(() => setReading(false));
+    if (edit.route === "update") {
+      setReading(true);
+      void photo.upload(file).then(asset => {
+        edit.attachment = asset.id;
+        send();
+      }).catch(() => setFileError(true)).finally(() => setReading(false));
+    }
   };
+  async function previewFile(file?: File) {
+    setPreview(undefined);
+    setFileError(false);
+    if (!file) return;
+    setReading(true);
+    try {
+      if (file.size > 2_000_000) throw new Error();
+      const collection = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
+      if (collection?.type !== "FeatureCollection" || !Array.isArray(collection.features) ||
+        !collection.features.length || collection.features.length > 1000) throw new Error();
+      const rows = collection.features.map((item: { properties?: { code?: unknown }; geometry?: { coordinates?: unknown[] } }) =>
+        [item?.properties?.code, item?.geometry?.coordinates?.[0], item?.geometry?.coordinates?.[1]]
+          .map(v => typeof v === "number" || typeof v === "string" ? String(v).slice(0, 40) : "—"));
+      setPreview({ collection, rows });
+    } catch { setFileError(true); }
+    finally { setReading(false); }
+  }
   const feedback = save.isError ? (
     <div className={panel} role="alert">
       {save.error instanceof ApiRequestError && save.error.status === 409 ? t("conflict") : t("unsaved")}
       {save.error instanceof ApiRequestError && typeof save.error.problem?.invalidRow === "number" &&
         save.error.problem.invalidRow > 0 && <p>{t("row")} {save.error.problem.invalidRow}</p>}
-      <Button variant="outline" onClick={() => { save.reset(); void query.refetch(); }}>{t("reload")}</Button>
+      {retry && <Button disabled={blocked} onClick={() => save.mutate({ unit, ...retry },
+        { onSuccess: () => setRetry(undefined) })}>{t("retry")}</Button>}
+      <Button variant="outline" onClick={() => { setRetry(undefined); save.reset(); void query.refetch(); }}>{t("reload")}</Button>
     </div>
   ) : <p role="status">{save.isPending ? t("saving") : save.isSuccess ? t("saved") : ""}</p>;
 
-  const latest = new Map(data.inspections.map(item => [item.assetId, item.condition]));
-  const term = q.trim().toUpperCase();
-  const visible = data.assets.filter(asset =>
-    (!category || asset.category === category) &&
-    (asset.code.toUpperCase().includes(term) || asset.label.toUpperCase().includes(term)) &&
-    (filter === "all" || (latest.get(asset.id) ?? "unknown") === filter));
-  const selected = visible.find(asset => asset.id === selection) ?? visible[0];
   const history = data.inspections.filter(item => item.assetId === selected?.id).reverse();
   const xs = visible.map(a => a.longitude);
   const ys = visible.map(a => a.latitude);
@@ -127,10 +154,17 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
         <label>{t("latitude")}<Input name="latitude" type="number" dir="ltr" required min={-90} max={90} step="any" placeholder="23.5880" /></label>
         <Button disabled={blocked}>{t("register")}</Button>
       </form>
-      <form className={layout} onSubmit={submit(() => ({ route: "import", collection: null }))}>
-        <label className="sm:col-span-2">{t("importHelp")}<Input type="file" accept=".geojson,.json" name="file" required /></label>
-        <Button disabled={blocked}>{t("import")}</Button>
-      </form>
+      <label className="block">{t("importHelp")}<Input type="file" accept=".geojson,.json" disabled={blocked}
+        onChange={event => void previewFile(event.target.files?.[0])} /></label>
+      {preview && <>
+        <div className="max-h-48 overflow-auto"><table className="w-full text-start">
+          <thead><tr><th>#</th><th>{t("code")}</th><th>{t("longitude")}</th><th>{t("latitude")}</th></tr></thead>
+          <tbody>{preview.rows.map((row, i) => <tr key={i}><td>{i+1}</td>
+            {row.map((v, j) => <td dir="ltr" key={j}>{v}</td>)}</tr>)}</tbody>
+        </table></div>
+        <Button disabled={blocked} onClick={() => save.mutate({ unit, revision, edit: { route: "import", collection: preview.collection } },
+          { onSuccess: () => setPreview(undefined) })}>{t("import")} · {preview.rows.length}</Button>
+      </>}
     </details>}
     <div className={layout}>
       <label>{t("search")}<Input dir="auto" type="search" maxLength={140} value={q} onChange={e => setQuery(e.target.value)} /></label>
@@ -198,14 +232,20 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
             <option value="good">{t("good")}</option><option value="repair">{t("repair")}</option>
           </select></label>
           <label>{t("note")}<Input name="note" required maxLength={300} dir="auto" /></label>
-          <label>{t("attach")}<Input name="file" type="file" accept=".txt,text/plain" /></label>
+          {permissions.includes("Permissions.Files.Upload") && <label>{t("attach")}
+            <Input name="file" type="file" accept="image/jpeg,image/png" /></label>}
           <Button disabled={blocked}>{t("record")}</Button>
         </form>}
         {!history.length && <p>{t("unknown")}</p>}
         {history.map((entry, index) => <p className="break-words" key={history.length - index}>
           {t(entry.condition)} · <bdi>{entry.note}</bdi> · <bdi>{entry.author}</bdi> · {new Date(entry.recorded).toLocaleString(i18n.language)}
-          {entry.attachment && <a className="block underline" download="inspection.txt"
-            href={"data:text/plain;charset=utf-8," + encodeURIComponent(entry.attachment)}>{t("download")}</a>}
+          {entry.attachment && <Button variant="outline" onClick={() => {
+            void getFileDownloadUrl(entry.attachment!).then(({ url }) => {
+              const target = new URL(url);
+              if (target.protocol !== "https:" && !(target.protocol === "http:" && ["localhost","127.0.0.1"].includes(target.hostname))) throw new Error();
+              window.location.assign(target.href);
+            }).catch(() => setFileError(true));
+          }}>{t("download")}</Button>}
         </p>)}
       </section>
     </>}

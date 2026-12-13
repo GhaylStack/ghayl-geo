@@ -6,9 +6,9 @@ internal sealed record ManageWorkspace(long Revision, string Code, string Label,
     decimal? Longitude, decimal? Latitude);
 internal sealed record ImportWorkspace(long Revision, JsonElement Collection);
 internal sealed record UpdateWorkspace(long Revision, Guid Id, string Condition, string Note,
-    Guid? RequestId = null, string? Attachment = null);
+    Guid? RequestId = null, Guid? Attachment = null);
 internal sealed record Asset(Guid Id, string Code, string Label, string Category, decimal Longitude, decimal Latitude, string? Author = null, DateTimeOffset? Created = null);
-internal sealed record Inspection(Guid AssetId, string Condition, string Note, string Author, DateTimeOffset Recorded, Guid? RequestId = null, string? Attachment = null);
+internal sealed record Inspection(Guid AssetId, string Condition, string Note, string Author, DateTimeOffset Recorded, Guid? RequestId = null, Guid? Attachment = null);
 
 internal sealed class Workspace
 {
@@ -66,7 +66,7 @@ internal sealed class Workspace
             !Assets.Exists(x => x.Id == command.Id) || command.Condition is not ("good" or "repair") ||
             command.RequestId == Guid.Empty ||
             (command.RequestId.HasValue && Inspections.Exists(x => x.RequestId == command.RequestId)) ||
-            (command.Attachment is not null && !Valid(command.Attachment, 8192)) ||
+            command.Attachment == Guid.Empty ||
             !Valid(command.Note, 300)) return false;
         Inspections.Add(new(command.Id, command.Condition, command.Note.Trim(), actor, DateTimeOffset.UtcNow,
             command.RequestId, command.Attachment));

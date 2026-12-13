@@ -1,3 +1,4 @@
+using GhaylGeo.Modules.Files.Contracts.v1.DTOs;
 using Finbuckle.MultiTenant;
 using Finbuckle.MultiTenant.Abstractions;
 using GhaylGeo.Framework.Shared.Multitenancy;
@@ -16,6 +17,74 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
     private const string Prefix = "/api/v1/geo";
     private readonly GhaylWebApplicationFactory _factory = factory;
     private readonly AuthHelper _auth = new(factory);
+
+    [Fact]
+    public async Task Unit_import_private_photo_retry_and_revocation()
+    {
+        using var admin = await _auth.CreateRootAdminClientAsync();
+        var unit = await OrganizationScenario.UnitAsync(admin, await OrganizationScenario.TypeAsync(admin));
+        var scope = $"?unit={unit}";
+        const string view = "Permissions.Geo.Workspace.View";
+        var (userId, email) = await new OrganizationScenario(_factory).CreateUserAsync(admin, view);
+        using var viewer = await _auth.CreateAuthenticatedClientAsync(email, TestConstants.DefaultPassword);
+        var read = Prefix + "/workspace" + scope;
+        (await viewer.GetAsync(read)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var grant = await OrganizationScenario.PostIdAsync(admin, $"units/{unit}/grants",
+            new { id = unit, userId, permission = view, includeDescendants = false, validFromUtc = DateTimeOffset.UtcNow.AddMinutes(-1) });
+        (await viewer.GetAsync(read)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var code = Guid.NewGuid().ToString("N");
+        var feature = new { type = "Feature", properties = new { code, label = "مرفق", category = "Facilities" },
+            geometry = new { type = "Point", coordinates = new[] { 58.4059m, 23.588m } } };
+        var batch = new { revision = 0, collection = new { type = "FeatureCollection", features = new[] { feature, feature } } };
+        var import = Prefix + "/import" + scope;
+        (await viewer.PostAsJsonAsync(import, batch)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var invalid = await admin.PostAsJsonAsync(import, batch);
+        invalid.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await invalid.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("invalidRow").GetInt32().ShouldBe(2);
+        var saved = await admin.PostAsJsonAsync(import, new { revision = 0, collection = new { type = "FeatureCollection", features = new[] { feature } } });
+        saved.EnsureSuccessStatusCode();
+        var id = (await saved.DeserializeAsync<JsonElement>()).GetProperty("data").GetProperty("assets")[0].GetProperty("id").GetGuid();
+        (await admin.GetStringAsync(Prefix + "/workspace")).ShouldNotContain(code);
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
+        const string files = "/api/v1/files";
+        var photo = new { ownerType = "GeoAsset", ownerId = id, fileName = "point.png", contentType = "image/png",
+            sizeBytes = bytes.Length, visibility = 1, category = "Image" };
+        (await viewer.PostAsJsonAsync(files + "/upload-url", photo)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await admin.PostAsJsonAsync(files + "/upload-url", photo with { visibility = 0 })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var raw = new HttpClient();
+        async Task<Guid> Upload(byte[] body, HttpStatusCode expected)
+        {
+            var response = await admin.PostAsJsonAsync(files + "/upload-url", photo);
+            response.EnsureSuccessStatusCode();
+            var ticket = await response.DeserializeAsync<PresignedUploadResponse>();
+            using var content = new ByteArrayContent(body);
+            content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+            (await raw.PutAsync(ticket.UploadUrl, content)).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"{files}/{ticket.FileAssetId}/finalize", null)).StatusCode.ShouldBe(expected);
+            return ticket.FileAssetId;
+        }
+        await Upload(new byte[bytes.Length], HttpStatusCode.BadRequest);
+        var attachment = await Upload(bytes, HttpStatusCode.OK);
+        var command = new { revision = 1, id, requestId = Guid.NewGuid(), condition = "repair", note = "فحص", attachment };
+        var update = Prefix + "/update" + scope;
+        (await viewer.PostAsJsonAsync(update, command)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        for (int n = 0; n < 3; n++)
+            (await admin.PostAsJsonAsync(update, command)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.PostAsJsonAsync(update, command with { note = "changed" })).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var state = await viewer.GetFromJsonAsync<JsonElement>(read);
+        state.GetProperty("data").GetProperty("inspections").GetArrayLength().ShouldBe(1);
+        var export = Prefix + "/export" + scope + "&category=Facilities&condition=repair&q=مرفق";
+        var output = await admin.GetStringAsync(export);
+        output.ShouldContain(code);
+        output.ShouldNotContain(attachment.ToString());
+        (await admin.GetStringAsync(export + "x")).ShouldNotContain(code);
+        var url = $"{files}/{attachment}/url";
+        var download = await viewer.GetFromJsonAsync<PresignedDownloadResponse>(url);
+        (await raw.GetByteArrayAsync(download!.Url)).ShouldBe(bytes);
+        (await admin.PostAsync($"/api/v1/organizations/units/{unit}/grants/{grant}/revoke", null)).EnsureSuccessStatusCode();
+        (await viewer.GetAsync(read)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await viewer.GetAsync(url)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 
     [Fact]
     public async Task Persisted_workspace_requires_grants_and_never_crosses_tenants()

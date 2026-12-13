@@ -1,5 +1,8 @@
 using GhaylGeo.Framework.Core.Context;
 using System.Text.Json;
+using Mediator;
+using GhaylGeo.Modules.Files.Contracts.v1.DTOs;
+using GhaylGeo.Modules.Files.Contracts.v1.Queries;
 
 using Finbuckle.MultiTenant.Abstractions;
 using GhaylGeo.Framework.Shared.Multitenancy;
@@ -17,7 +20,7 @@ internal sealed class WorkspaceService(
     IMultiTenantContextAccessor<AppTenantInfo> tenant,
     ICurrentUser user,
     IOrganizationAccess? access = null,
-    IOrganizationParticipants? participants = null, GeoRequest? request = null)
+    IOrganizationParticipants? participants = null, GeoRequest? request = null, IMediator? mediator = null)
 {
     private readonly string? _tenantId = tenant.MultiTenantContext.TenantInfo?.Id;
 
@@ -81,6 +84,15 @@ internal sealed class WorkspaceService(
             return Results.Ok(new { revision = row!.Revision, data = state });
         }
         if ((row?.Revision ?? 0) != revision) return Results.Conflict();
+        if (inspection?.Attachment is Guid fileId)
+        {
+            if (mediator is null || !state.Assets.Exists(a => a.Id == inspection.Id)) return Results.Forbid();
+            var file = await mediator.Send(new GetFileMetadataQuery(fileId), ct).ConfigureAwait(false);
+            if (file.OwnerType != "GeoAsset" || file.OwnerId != inspection.Id || file.CreatedByUserId != actor ||
+                file.Visibility != Visibility.Private || file.Status != FileAssetStatus.Available ||
+                file.ContentType is not ("image/jpeg" or "image/png") || file.SizeBytes is < 16 or > 5_242_880)
+                return Results.UnprocessableEntity();
+        }
         if (batch is not null)
         {
             int invalidRow = state.Import(batch.Collection, actor);

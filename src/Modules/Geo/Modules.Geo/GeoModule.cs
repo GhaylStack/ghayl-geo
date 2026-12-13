@@ -28,6 +28,7 @@ public sealed class GeoModule : IModule
         builder.Services.AddHeroDbContext<GeoDbContext>();
         builder.Services.AddScoped<IDbInitializer, GeoDbInitializer>();
         builder.Services.AddScoped<WorkspaceService>();
+        builder.Services.AddScoped<GhaylGeo.Modules.Files.Contracts.IFileAccessPolicy, GeoFilePolicy>();
         builder.Services.AddScoped(provider =>
         {
             var query = provider.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Query;

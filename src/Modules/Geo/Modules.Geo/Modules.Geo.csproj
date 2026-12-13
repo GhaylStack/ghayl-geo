@@ -7,6 +7,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+        <ProjectReference Include="..\..\Files\Modules.Files.Contracts\Modules.Files.Contracts.csproj" />
+        <ProjectReference Include="..\..\Identity\Modules.Identity.Contracts\Modules.Identity.Contracts.csproj" />
         <ProjectReference Include="..\..\Organizations\Modules.Organizations.Contracts\Modules.Organizations.Contracts.csproj" />
 		<ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
 		<ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
