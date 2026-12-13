@@ -7,6 +7,23 @@ namespace Auditing.Tests.Persistence;
 public sealed class AuditingSaveChangesInterceptorTests
 {
     [Fact]
+    public async Task Explicitly_marked_payload_keeps_the_change_without_record_values()
+    {
+        var publisher = new CapturingPublisher();
+        await using var db = CreateContext(publisher);
+        var item = new Account { Id = 1, Email = "test@example.com", Payload = "original" };
+        db.Accounts.Add(item);
+        await db.SaveChangesAsync();
+        AssertMasked(publisher.ChangesFor(nameof(Account)).Single(c => c.Name == nameof(Account.Payload)));
+        publisher.Events.Clear();
+        item.Payload = "replacement";
+        await db.SaveChangesAsync();
+        var change = publisher.ChangesFor(nameof(Account)).Single(c => c.Name == nameof(Account.Payload));
+        change.OldValue.ShouldBe("****");
+        change.NewValue.ShouldBe("****");
+    }
+
+    [Fact]
     public async Task SavingChanges_Should_MaskSensitiveValues_When_EntityIsInserted()
     {
         // Arrange
@@ -84,6 +101,8 @@ public sealed class AuditingSaveChangesInterceptorTests
         public int Id { get; set; }
         public string Email { get; set; } = default!;
         public string? PasswordHash { get; set; }
+        [AuditSensitive]
+        public string? Payload { get; set; }
         public string? RefreshToken { get; set; }
     }
 

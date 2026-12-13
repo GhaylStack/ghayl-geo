@@ -1,3 +1,4 @@
+using GhaylGeo.Modules.Auditing.Contracts;
 using Finbuckle.MultiTenant.Abstractions;
 using GhaylGeo.Framework.Persistence.Context;
 using GhaylGeo.Framework.Shared.Multitenancy;
@@ -37,6 +38,7 @@ internal sealed class WorkspaceRow
 {
     public Guid UnitId { get; init; }
     public required string TenantId { get; init; }
+    [AuditSensitive]
     public required string Payload { get; set; }
     public long Revision { get; set; }
 }

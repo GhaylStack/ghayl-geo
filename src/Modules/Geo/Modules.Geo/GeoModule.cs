@@ -1,3 +1,4 @@
+using GhaylGeo.Modules.Auditing.Contracts;
 using Asp.Versioning;
 using GhaylGeo.Modules.Organizations.Contracts;
 using GhaylGeo.Framework.Persistence;
@@ -47,7 +48,7 @@ public sealed class GeoModule : IModule
         ArgumentNullException.ThrowIfNull(endpoints);
         var versions = endpoints.NewApiVersionSet().HasApiVersion(new ApiVersion(1)).ReportApiVersions().Build();
         var group = endpoints.MapGroup("api/v{version:apiVersion}/geo")
-            .WithTags("Geo").WithApiVersionSet(versions).RequireAuthorization();
+            .NoAuditBody().WithTags("Geo").WithApiVersionSet(versions).RequireAuthorization();
 
         group.MapGet("/units", async (IOrganizationParticipants units, CancellationToken ct) =>
             Results.Ok(await units.ListActiveUnitsAsync(GeoPermissions.View, ct).ConfigureAwait(false)))
