@@ -55,3 +55,13 @@ Next, build the Release solution with warnings as errors and dashboard dist. Set
 ## Geo verification checkpoint · d21d311
 
 [Acceptance](docs/ACCEPTANCE.md) records ten software criteria. Backend `3ec07e9` passed Release, 17 unit, 64 architecture and 30 non-browser integration cases. One additional browser case failed before the form submission fix, then passed at `d21d311`. Direct API restart with bilingual persistence passed at that revision. The mocked suite passed 3/3 at `08befbc`. See [reproduction and limits](docs/TEST-EVIDENCE.md#candidate-http). The coordinator owns ClamAV and paired recovery. Physical device and deployment gates remain open.
+
+## Paired recovery at 4e5a23a
+
+Loaded synthetic capacity data by SQL, retaining an inspection with a private PNG uploaded via the application. After paired restore the authorized workspace returned 1000 points and 3000 inspections. Verified every GeoJSON feature ID and coordinate pair and the original photo bytes. Overflow attempts for an asset and a finding both returned 422 with no revision change. One authenticated read took 285 ms and export 153 ms on this machine. These are individual observations, not percentiles.
+
+The private photo route used a separate loopback ClamAV container. The daemon reported ClamAV 1.5.5/28196/Sun Nov 29 06:25:42 2026. This verifies scanner interoperability only. Refresh and verify signature age before deployment. Windows Defender evidence remains separate.
+
+Populated rollback exited nonzero at the ScopeGeoByUnit guard. It requires archiving scoped registers before reversal. Database and file recovery completed independently.
+
+72 tables and 2 private objects matched on the same host. See [rollback impact](docs/TEST-EVIDENCE.md). Next verify independent-host recovery and hosted checks at the final commit.

@@ -171,3 +171,17 @@ git show origin/codex/release-scope:scripts/check-handbook.py | python -X utf8 -
 ```
 
 The local run invoked tsc and Vite directly and used an isolated Playwright config on 16721. The equivalent project scripts above use their default port. No physical-device, Linux scanner, hosted CI or production pass is claimed by this run.
+
+## Populated recovery rehearsal Â· 4e5a23a
+
+Loaded synthetic capacity data by SQL, retaining an inspection with a private PNG uploaded via the application. After paired restore the authorized workspace returned 1000 points and 3000 inspections. Verified every GeoJSON feature ID and coordinate pair and the original photo bytes. Overflow attempts for an asset and a finding both returned 422 with no revision change. One authenticated read took 285 ms and export 153 ms on this machine. These are individual observations, not percentiles.
+
+The private photo route used a separate loopback ClamAV container. The daemon reported ClamAV 1.5.5/28196/Sun Nov 29 06:25:42 2026. This verifies scanner interoperability only. Refresh and verify signature age before deployment. Windows Defender evidence remains separate.
+
+Populated rollback exited nonzero at the ScopeGeoByUnit guard. It requires archiving scoped registers before reversal. Database and file recovery completed independently.
+
+Used isolated Windows Release binaries, PostgreSQL 18.7, Valkey and RustFS with synthetic data. Signed in, finalized a private file, checked its downloaded SHA-256 and denied metadata and download to another tenant. Stopped the writer, captured the database with pg_dump -Fc and read the object inventory. Restored the dump to a populated rehearsal copy before executing reverse SQL only on that copy. The reverse migration was refused by PostgreSQL.
+
+Used pg_restore --exit-on-error with a fresh empty target and a separate object store. Compared deterministic row SHA-256 values for all 72 application and infrastructure tables, 1018 rows including 254 audit entries. Manifest SHA-256 was c620afa7eb67522a2916ba0c3c1332ed3498003482d6a3383e94374adf218fdc. All 2 object digests matched. Reapplied migrations and restarted with fresh Valkey. Owner read and digest passed again, both cross-tenant access attempts were denied. Stopping the restored database yielded 503 on readiness and 200 on liveness. The source snapshot was unchanged.
+
+For rollback, suspend writes and jobs. Preserve the failed state and reconcile subsequent writes before reopening. Restore the matching binaries, databases and object versions to a fresh environment and compare row digests, audit history and permission checks. Do not run destructive reverse SQL on operational data. An independent recovery host is still required.
