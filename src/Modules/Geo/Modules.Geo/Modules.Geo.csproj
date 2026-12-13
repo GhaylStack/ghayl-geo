@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>GhaylGeo.Modules.Geo</RootNamespace>
+		<AssemblyName>GhaylGeo.Modules.Geo</AssemblyName>
+		<NoWarn>$(NoWarn);CA1812</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
+		<ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
+		<ProjectReference Include="..\Modules.Geo.Contracts\Modules.Geo.Contracts.csproj" />
+	</ItemGroup>
+
+</Project>
