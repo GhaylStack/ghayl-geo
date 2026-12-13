@@ -33,6 +33,14 @@ Every POST includes revision. A 409 calls for review and reload. A 422 can indic
 
 With Inspect and Files.Upload, select one private JPEG or PNG up to 5 MiB. Files reserves, uploads and finalizes the object for GeoAsset and the selected asset UUID. The inspection stores its file UUID as attachment. Remove EXIF, comments and embedded profiles before upload. Each side is limited to 8,192 pixels and total area to 16 megapixels. The server decodes a separate private copy and preserves the original accepted bytes. Use authenticated GET /api/v1/files/{id}/evidence after linking the inspection. Every download checks current access. Geo no longer issues signed download links. Retry a failed inspection before uploading again. Independently monitor orphaned uploads. The location button requests one device fix, shows time and accuracy and never changes an asset automatically.
 
+## Local aerial and satellite imagery
+
+Open **Aerial and satellite imagery** and select a north-up JPEG or PNG in geographic WGS84 (EPSG:4326). Use a rectangular image up to 1 MiB and 4,096 pixels per side. Obtain the source, attribution, rights and outer bounds from the image provider. Enter west and east longitudes, south and north latitudes in decimal degrees. Confirm display and offline storage rights, then choose **Add image layer**.
+
+The grid fits both the image and filtered points. Check recognizable locations and the axis order before relying on the overlay. The browser cannot infer the projection or correct rotation. Reproject Web Mercator imagery before import. Split areas crossing the antimeridian. The image is a reference for orientation only.
+
+The tab holds one local image. The browser converts pixels to a JPEG preview up to 2,048 pixels per side. No provider receives point coordinates. The image is excluded from GeoJSON and API writes. Hide it to save a points-only area. A new encrypted area includes the visible image, credit and license. Existing areas keep their previous content. Sync all visits before replacing an area. On the field page, use **Hide image** or **Show image** to compare against local points.
+
 ## Disconnected visits
 
 1. With Inspect and Export, filter to 1–250 points. Check size and layer. Use a dedicated device and a unique passphrase of at least 12 characters. Save the area over HTTPS or localhost, then open the field page before leaving coverage.
