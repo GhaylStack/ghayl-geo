@@ -51,7 +51,10 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const pass = String(new FormData(form).get("pass"));
+    // Capture choices before disabled controls disappear from the form submission.
+    const submission = new FormData(form);
+    const pass = String(submission.get("pass"));
+    const approved = new Set(submission.getAll("approve"));
     const session = tokenStore.getAccessToken();
     let opened: Vault | undefined;
     const checkSession = () => {
@@ -138,7 +141,6 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
         setStatus(pendingReview.length ? t("moved") : t("review"));
         return;
       }
-      const approved = new Set(new FormData(form).getAll("approve"));
       setReview(undefined);
       setConflicts([]);
       let version = current.revision;
