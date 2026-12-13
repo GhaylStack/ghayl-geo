@@ -69,7 +69,7 @@ internal sealed class WorkspaceService(
         return Results.Json(Decode(row).Export(condition, category, q), contentType: "application/geo+json");
     }
 
-    internal async Task<IResult> ApplyAsync(long revision, Func<Workspace, string, bool> edit, CancellationToken ct, string permission = GeoPermissions.Manage,
+    internal async Task<IResult> ApplyAsync(long revision, Func<Workspace, string, bool>? edit, CancellationToken ct, string permission = GeoPermissions.Manage,
         UpdateWorkspace? inspection = null, ImportWorkspace? batch = null)
     {
         var actor = ScopedActor();
@@ -98,7 +98,7 @@ internal sealed class WorkspaceService(
             int invalidRow = state.Import(batch.Collection, actor);
             if (invalidRow != 0) return Results.UnprocessableEntity(new { invalidRow });
         }
-        else if (!edit(state, actor)) return Results.UnprocessableEntity();
+        else if (edit is null || !edit(state, actor)) return Results.UnprocessableEntity();
         var payload = JsonSerializer.Serialize(state);
         if (payload.Length > 4_000_000) return Results.UnprocessableEntity();
         if (row is null)

@@ -4,6 +4,9 @@ namespace GhaylGeo.Modules.Geo.Features.v1;
 
 internal sealed record ManageWorkspace(long Revision, string Code, string Label, string Category,
     decimal? Longitude, decimal? Latitude);
+internal sealed record RelocateAsset(long Revision, Guid Id, decimal? Longitude, decimal? Latitude, string Reason);
+internal sealed record LocationChange(Guid AssetId, decimal PreviousLongitude, decimal PreviousLatitude,
+    decimal Longitude, decimal Latitude, string Reason, string Author, DateTimeOffset Recorded);
 internal sealed record ImportWorkspace(long Revision, JsonElement Collection);
 internal sealed record UpdateWorkspace(long Revision, Guid Id, string Condition, string Note,
     Guid? RequestId = null, Guid? Attachment = null);
@@ -12,6 +15,7 @@ internal sealed record Inspection(Guid AssetId, string Condition, string Note, s
 
 internal sealed class Workspace
 {
+    public List<LocationChange> Changes { get; init; } = [];
     public List<Asset> Assets { get; init; } = [];
     public List<Inspection> Inspections { get; init; } = [];
 
@@ -28,6 +32,20 @@ internal sealed class Workspace
         if (Assets.Exists(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase))) return false;
         Assets.Add(new(Guid.NewGuid(), code, command.Label.Trim(), command.Category.Trim(),
             command.Longitude.Value, command.Latitude.Value, actor, DateTimeOffset.UtcNow));
+        return true;
+    }
+
+    internal bool Relocate(RelocateAsset command, string actor)
+    {
+        var index = Assets.FindIndex(a => a.Id == command.Id);
+        if (index < 0 || Changes.Count >= 1000 || string.IsNullOrWhiteSpace(actor) || !Valid(command.Reason, 300) ||
+            command.Longitude is not (>= -180 and <= 180) || command.Latitude is not (>= -90 and <= 90))
+            return false;
+        var asset = Assets[index];
+        if (asset.Longitude == command.Longitude && asset.Latitude == command.Latitude) return false;
+        Changes.Add(new(asset.Id, asset.Longitude, asset.Latitude, command.Longitude.Value, command.Latitude.Value,
+            command.Reason.Trim(), actor, DateTimeOffset.UtcNow));
+        Assets[index] = asset with { Longitude = command.Longitude.Value, Latitude = command.Latitude.Value };
         return true;
     }
 

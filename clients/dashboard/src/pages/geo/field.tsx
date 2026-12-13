@@ -107,6 +107,7 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
         localStorage.removeItem(slot);
         setExists(false);
       }
+      setExists(!!localStorage.getItem(slot));
       setStatus(t("syncFailed"));
     } finally { setBusy(false); }
   }

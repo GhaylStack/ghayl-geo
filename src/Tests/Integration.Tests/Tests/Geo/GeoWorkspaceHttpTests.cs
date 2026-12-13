@@ -78,6 +78,13 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
         output.ShouldContain(code);
         output.ShouldNotContain(attachment.ToString());
         (await admin.GetStringAsync(export + "x")).ShouldNotContain(code);
+        var move = new { id, revision = 2, longitude = 59m, latitude = 23m, reason = "Verified position" };
+        var relocate = Prefix + "/relocate" + scope;
+        (await viewer.PostAsJsonAsync(relocate, move)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await admin.PostAsJsonAsync(relocate, move)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.PostAsJsonAsync(relocate, move with { latitude = 24m })).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var moved = await viewer.GetFromJsonAsync<JsonElement>(read);
+        moved.GetProperty("data").GetProperty("changes")[0].GetProperty("previousLongitude").GetDecimal().ShouldBe(58.4059m);
         var url = $"{files}/{attachment}/url";
         var download = await viewer.GetFromJsonAsync<PresignedDownloadResponse>(url);
         (await raw.GetByteArrayAsync(download!.Url)).ShouldBe(bytes);

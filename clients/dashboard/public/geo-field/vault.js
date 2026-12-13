@@ -10,19 +10,26 @@ async function derive(passphrase, salt) {
 export async function openVault(passphrase, initial) {
   let previous = localStorage.getItem(slot);
   if (Boolean(previous) === Boolean(initial) || passphrase.length < 12) throw new Error("Unavailable");
+  const session = localStorage.getItem("GhaylGeo.dashboard.accessToken");
+  if (!session) throw new Error("Signed out");
   const packet = previous && JSON.parse(previous);
   const salt = packet ? bytes(packet.salt) : crypto.getRandomValues(new Uint8Array(16));
   const key = await derive(passphrase, salt);
   const data = initial ?? JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: bytes(packet.iv) }, key, bytes(packet.body))));
-  if (Date.now() > data.expires) throw new Error("Expired");
+  if (session !== localStorage.getItem("GhaylGeo.dashboard.accessToken") || previous !== localStorage.getItem(slot))
+    throw new Error("Session changed");
+  if (Date.now() > data.expires) {
+    localStorage.removeItem(slot);
+    throw new Error("Expired");
+  }
   const save = async next => {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const body = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoder.encode(JSON.stringify(next)));
     const value = JSON.stringify({ salt: salt.toBase64(), iv: iv.toBase64(), body: new Uint8Array(body).toBase64() });
     await navigator.locks.request(slot, () => {
       if (Date.now() > next.expires || previous !== localStorage.getItem(slot) ||
-        !localStorage.getItem("GhaylGeo.dashboard.accessToken")) throw new Error("Session changed");
+        session !== localStorage.getItem("GhaylGeo.dashboard.accessToken")) throw new Error("Session changed");
       localStorage.setItem(slot, value);
       previous = value;
     });

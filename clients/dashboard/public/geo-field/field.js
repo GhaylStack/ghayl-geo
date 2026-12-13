@@ -31,6 +31,21 @@ el("unlock").onsubmit = async event => {
     for (const asset of data.assets) select.add(new Option(asset.code + " · " + asset.label, asset.id));
     select.onchange = () => {
       const asset = data.assets[select.selectedIndex];
+      const xs = data.assets.map(a => a.longitude);
+      const ys = data.assets.map(a => a.latitude);
+      const mx = (Math.max(...xs) + Math.min(...xs)) / 2;
+      const my = (Math.max(...ys) + Math.min(...ys)) / 2;
+      const scale = Math.min(270 / Math.max(0.0001, Math.max(...xs) - Math.min(...xs)),
+        170 / Math.max(0.0001, Math.max(...ys) - Math.min(...ys)));
+      const dots = data.assets.map(a => {
+        const dot = document.createElementNS("http://www.w3.org/2000/svg","circle");
+        dot.setAttribute("cx", 150 + (a.longitude - mx) * scale);
+        dot.setAttribute("cy", 100 - (a.latitude - my) * scale);
+        dot.setAttribute("r", a === asset ? 8 : 3);
+        if (a === asset) dot.classList.add("current");
+        return dot;
+      });
+      el("grid").replaceChildren(...dots, dots[select.selectedIndex]);
       el("coordinates").textContent = asset.longitude + ", " + asset.latitude;
     };
     select.onchange();

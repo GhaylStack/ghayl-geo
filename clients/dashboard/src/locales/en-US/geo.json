@@ -31,7 +31,7 @@
   "choose": "Choose condition",
   "note": "Finding",
   "record": "Save inspection",
-  "unit": "Register",
+  "unit": "Access layer · register",
   "shared": "Shared with the whole tenant",
   "search": "Search by code or name",
   "layer": "Category layer",
@@ -57,5 +57,8 @@
   "synced": "All queued visits synced.",
   "syncFailed": "Operation failed. Check connection, register, access, expiry and passphrase. Access denial clears the local copy.",
   "erase": "Erase area",
-  "eraseConfirm": "Erase this area and any unsynced visits?"
+  "eraseConfirm": "Erase this area and any unsynced visits?",
+  "move": "Correct location",
+  "reason": "Reason",
+  "confirmMove": "I checked the coordinate order"
 }

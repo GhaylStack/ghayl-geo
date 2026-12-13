@@ -38,6 +38,12 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         await using var browser = await playwright.Chromium.LaunchAsync();
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
         var origin = app.Urls.Single();
+        var externalRequests = new System.Collections.Concurrent.ConcurrentBag<string>();
+        page.Request += (_, request) =>
+        {
+            var url = new Uri(request.Url);
+            if (url.Scheme is "http" or "https" && !url.IsLoopback) externalRequests.Add(url.Host);
+        };
         using var api = factory.CreateClient();
         // Forward the browser's actual credentials and body to the in-process ASP.NET test server.
         await page.RouteAsync(origin + "/api/v1/**", async route =>
@@ -80,6 +86,9 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
             await page.Locator("#queue").ClickAsync();
             await page.GetByText(note, new() { Exact = false }).WaitForAsync();
         }
+        externalRequests.ShouldBeEmpty();
+        (await page.EvaluateAsync<string>("() => localStorage.getItem('GhaylGeo.dashboard.field.v1')"))
+            .ShouldNotContain("زيارة");
         await page.Context.SetOfflineAsync(false);
         await page.Locator("#sync").ClickAsync();
         await page.GetByText("Offline fieldwork", new() { Exact = true }).ClickAsync();
@@ -94,5 +103,22 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         var data = state.GetProperty("data");
         var asset = data.GetProperty("assets").EnumerateArray().Single(a => a.GetProperty("code").GetString() == code);
         data.GetProperty("inspections").EnumerateArray().Count(i => i.GetProperty("assetId").GetGuid() == asset.GetProperty("id").GetGuid()).ShouldBe(2);
+        // A third queued visit cannot be attached silently after a relocation.
+        await page.Locator("a[href='/geo-field/index.html']").ClickAsync();
+        await page.Locator("input").FillAsync(pass);
+        await page.Locator("#open").ClickAsync();
+        await page.Locator("textarea").FillAsync("Pending review");
+        await page.Locator("#queue").ClickAsync();
+        await page.GetByText("Pending review", new() { Exact = false }).WaitForAsync();
+        (await admin.PostAsJsonAsync(prefix + "/relocate", new {
+            id = asset.GetProperty("id").GetGuid(), revision = state.GetProperty("revision").GetInt64(),
+            longitude = 59m, latitude = 23m, reason = "Rechecked"
+        })).EnsureSuccessStatusCode();
+        await page.Locator("#sync").ClickAsync();
+        await page.GetByText("Offline fieldwork", new() { Exact = true }).ClickAsync();
+        await page.Locator("input[name=pass]").FillAsync(pass);
+        await page.GetByText("Review and sync", new() { Exact = true }).ClickAsync();
+        await page.GetByText("A point moved", new() { Exact = false }).WaitForAsync();
+        (await admin.GetStringAsync(prefix + "/workspace")).ShouldNotContain("Pending review");
     }
 }

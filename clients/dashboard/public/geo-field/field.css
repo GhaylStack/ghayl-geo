@@ -6,4 +6,6 @@ h1,a,output{color:var(--accent)}
 form{display:grid;gap:1rem;padding:1rem;border:1px solid #888;border-radius:1rem}
 input,button,textarea,select{font:inherit;width:100%;padding:.6rem;border-radius:.6rem;box-sizing:border-box;border:1px solid #888}
 label{min-width:0}button{background:var(--accent);color:Canvas;cursor:pointer}a{display:block;margin-block:1rem}
+svg{width:100%;border:1px solid #888;background:linear-gradient(#8883 1px,transparent 1px),linear-gradient(90deg,#8883 1px,transparent 1px);background-size:10% 15%}
+circle{fill:currentColor}circle.current{fill:var(--accent);stroke:Canvas;stroke-width:2px}
 [hidden]{display:none}

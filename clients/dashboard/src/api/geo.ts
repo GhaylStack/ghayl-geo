@@ -4,10 +4,13 @@ export type Asset = { code: string; label: string; category: string; longitude: 
 export type Condition = "good" | "repair" | "unknown";
 type Data = {
   assets: (Asset & { id: string })[];
+  changes?: { assetId: string; previousLongitude: number; previousLatitude: number; longitude: number;
+    latitude: number; reason: string; author: string; recorded: string }[];
   inspections: { assetId: string; condition: Condition; note: string; author: string; recorded: string; attachment?: string; requestId?: string }[];
 };
 export type Edit =
   | ({ route: "manage" } & Asset)
+  | { route: "relocate"; id: string; longitude: number; latitude: number; reason: string }
   | { route: "import"; collection: unknown }
   | { route: "update"; id: string; condition: string; note: string; requestId: string; attachment?: string };
 

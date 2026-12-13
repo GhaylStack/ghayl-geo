@@ -85,7 +85,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
     const edit = build(values);
     setFileError(false);
     const send = () => {
-      if (edit.route === "update") setRetry({ edit, revision });
+      setRetry(edit.route === "update" ? { edit, revision } : undefined);
       save.mutate({ unit, revision, edit }, { onSuccess: () => { setRetry(undefined); form.reset(); } });
     };
     const file = values.get("file");
@@ -227,6 +227,24 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
       </section>
       <section className={panel}>
         <h2 className="font-semibold">{t("history")} · <bdi>{selected.code} — {selected.label}</bdi></h2>
+        {canManage && <details key={selected.id + revision}>
+          <summary className="cursor-pointer font-semibold">{t("move")}</summary>
+          <form className={layout} onSubmit={submit(f => ({
+            route: "relocate", id: selected.id, reason: field(f, "reason"),
+            longitude: Number(field(f, "longitude")), latitude: Number(field(f, "latitude")),
+          }))}>
+            <label>{t("longitude")}<Input dir="ltr" type="number" name="longitude" required step="any" min={-180} max={180} defaultValue={selected.longitude} /></label>
+            <label>{t("latitude")}<Input dir="ltr" type="number" name="latitude" required step="any" min={-90} max={90} defaultValue={selected.latitude} /></label>
+            <label>{t("reason")}<Input dir="auto" required name="reason" maxLength={300} /></label>
+            <label><input type="checkbox" required /> {t("confirmMove")}</label>
+            <Button disabled={blocked}>{t("move")}</Button>
+          </form>
+        </details>}
+        {data.changes?.filter(change => change.assetId === selected.id).reverse().map((change, index) =>
+          <p className="break-words" key={index}>
+            <bdi dir="ltr">{change.previousLongitude}, {change.previousLatitude} → {change.longitude}, {change.latitude}</bdi>
+            {" · "}<bdi>{change.reason}</bdi> · <bdi>{change.author}</bdi> · {new Date(change.recorded).toLocaleString(i18n.language)}
+          </p>)}
         {canInspect && <form key={selected.id} className={layout} onSubmit={submit(f => ({
           route: "update", requestId: crypto.randomUUID(), id: selected.id, condition: field(f, "condition"), note: field(f, "note"),
         }))}>

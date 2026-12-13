@@ -7,6 +7,21 @@ namespace Geo.Tests;
 
 public sealed class FieldTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void Relocation_validates_before_recording_previous_position()
+    {
+        var state = new Workspace();
+        Assert.True(state.Manage(new(0, "A", "Hall", "Sites", 10, 20), "manager"));
+        var request = new RelocateAsset(1, state.Assets.Single().Id, 180, -90, "Survey");
+        Assert.False(state.Relocate(request with { Longitude = 181 }, "manager"));
+        Assert.False(state.Relocate(request with { Reason = "  " }, "manager"));
+        Assert.Empty(state.Changes);
+        Assert.True(state.Relocate(request, "manager"));
+        Assert.Equal(10, Assert.Single(state.Changes).PreviousLongitude);
+        Assert.Equal(-90, Assert.Single(state.Assets).Latitude);
+        Assert.False(state.Relocate(request, "manager"));
+    }
+
     [Theory]
     [InlineData("Point", "[181,0]")]
     [InlineData("Point", "[0,91]")]

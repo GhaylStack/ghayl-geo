@@ -57,8 +57,11 @@ public sealed class GeoModule : IModule
         group.MapPost("/manage", (ManageWorkspace command, WorkspaceService service, CancellationToken ct) =>
             service.ApplyAsync(command.Revision, (state, actor) => state.Manage(command, actor), ct))
             .WithName("ManageGeoWorkspace").RequirePermission(GeoPermissions.View, GeoPermissions.Manage);
+        group.MapPost("/relocate", (RelocateAsset command, WorkspaceService service, CancellationToken ct) =>
+            service.ApplyAsync(command.Revision, (state, actor) => state.Relocate(command, actor), ct))
+            .WithName("RelocateGeoAsset").RequirePermission(GeoPermissions.View, GeoPermissions.Manage);
         group.MapPost("/import", (ImportWorkspace command, WorkspaceService service, CancellationToken ct) =>
-            service.ApplyAsync(command.Revision, static (_, _) => false, ct, batch: command))
+            service.ApplyAsync(command.Revision, null, ct, batch: command))
             .WithName("ImportGeoWorkspace").RequirePermission(GeoPermissions.View, GeoPermissions.Manage);
         group.MapPost("/update", (UpdateWorkspace command, WorkspaceService service, CancellationToken ct) =>
             service.ApplyAsync(command.Revision, (state, actor) => state.Update(command, actor), ct, GeoPermissions.Inspect, command))
