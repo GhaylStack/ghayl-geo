@@ -18,6 +18,7 @@ public sealed class EvidenceImageTests
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVQI12NkYPjPwMDAwMDAxAADABErAQPyz1XMAAAAAElFTkSuQmCC");
         Assert.True(await Accept(png, type));
         Assert.False(await Accept(png, "image/jpeg"));
+        Assert.False(await Accept(png, type, 5_242_881));
         Assert.False(await Accept(png, type, png.Length - 1));
         Assert.False(await Accept(png, type, png.Length + 1));
         Assert.False(await Accept([.. png, 0], type));
