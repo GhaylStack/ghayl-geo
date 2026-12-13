@@ -45,3 +45,9 @@ Windows, Node 26.13.1, `node --test --test-timeout=20000 scripts/geo-vault.test.
 ## Windows checkpoint · a56590e
 
 Release build, 13/13 unit, 64/64 architecture, 2/2 product HTTP and 106/106 additional HTTP tests passed. Chromium mocked suite, 2 passed. Connected login passed in both languages. See [test evidence](docs/TEST-EVIDENCE.md). Resume with clean Windows startup, data-preserving recovery, paired off-host recovery and remaining scope scenarios. Keep the draft open.
+
+## Geo checkpoint · 0f51c48
+
+Added server and local field identity checks, current unit grant checks on reconnect, stale area rejection, per-visit relocation review and local antivirus adapters for Geo evidence. [Acceptance](docs/ACCEPTANCE.md) tracks remaining verification. No schema change. Do not release this checkpoint.
+
+Next, build the Release solution with warnings as errors and dashboard dist. Set GEO_DASHBOARD_DIST to that dist and Geo__EvidenceScanner to WindowsDefender for the disposable Windows run. Run Geo.Tests, Architecture.Tests, Integration.Tests filtered by FullyQualifiedName~Tests.Geo., Node vault tests and the Chromium dashboard spec. Regenerate the bilingual site and recheck the handbook. Keep hosted verification and deployment gates open.

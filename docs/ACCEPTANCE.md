@@ -1,0 +1,18 @@
+# Geo acceptance · قبول غيل جيو
+
+Private draft. [Scope decision](https://github.com/GhaylStack/ghayl-geo/pull/1) and [implementation](https://github.com/GhaylStack/ghayl-geo/pull/2). Each row covers one adopted capability. No P2 geometry or external basemap is included. A tested SHA identifies earlier evidence until the candidate is rerun. An older passing result does not qualify a subsequent change.
+
+| ID | Priority | Criterion | Status | Remaining work | Owner | Tested SHA | Evidence path | Blocker |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| GEO-01 | P0 | Deny viewer writes and exports, foreign IDs, unit queries and private file reads | implemented needing acceptance | Repeat HTTP isolation and prove all three field grants after revocation | agent_geo | 89a9b6b | [HTTP](TEST-EVIDENCE.md) | Candidate rerun |
+| GEO-02 | P0 | Preview longitude first and import [58.4059,23.588]. Reject malformed, duplicate, out-of-range or non-Point rows atomically | implemented needing acceptance | Repeat import and bad-row suite | agent_geo | 89a9b6b | [Geo tests](TEST-EVIDENCE.md) | Candidate rerun |
+| GEO-03 | P0 | Select co-located sites separately by keyboard, keep east right in both languages with no third-party requests | implemented needing acceptance | Exercise selection and RTL orientation | agent_geo | a56590e | [Browser](TEST-EVIDENCE.md) | Candidate rerun |
+| GEO-04 | P0 | Persist Arabic repair and good findings in order with server author and time. Keep uninspected points unknown | implemented needing acceptance | Check history and latest filter after restart | agent_geo | 89a9b6b | [Persistence](TEST-EVIDENCE.md) | Candidate rerun |
+| GEO-05 | P0 | Lost replies show failed save. Two retries commit one visit. Conflicting revision requires review | implemented needing acceptance | Verify dropped responses and concurrent updates | agent_geo | 79c948f | [Concurrent HTTP](QA-CYCLE-2.md) | Candidate rerun |
+| GEO-06 | P0 | Export filtered IDs with longitude first and without note, author, URL or attachment | implemented needing acceptance | Compare downloaded file with map and list | agent_geo | 89a9b6b | [Filtered export](TEST-EVIDENCE.md) | Candidate rerun |
+| GEO-07 | P1 | Combine register, category, Arabic name or code and latest condition through zero matches | implemented needing acceptance | Repeat live search, layers and zero-result checks | agent_geo | 89a9b6b | [Search](TEST-EVIDENCE.md) | Candidate rerun |
+| GEO-08 | P1 | Accept valid private evidence, reject metadata, bad types, oversize, foreign references and revoked reads. Return identical bytes | implemented needing acceptance | Run Defender-backed HTTP, decode and scanner fault tests. Qualify ClamAV separately | agent_geo | 79c948f | [Photos](QA-CYCLE-2.md) | Real ClamAV service unavailable locally |
+| GEO-09 | P1 | Denied or stale GPS preserves manual coordinates. Valid fix displays time and accuracy, relocation requires confirmation | implemented needing acceptance | Repeat Chromium scenarios and physical sensor checks | agent_geo and device operator | 79c948f | [Location](QA-CYCLE-2.md) | Physical device unavailable |
+| GEO-10 | P1 | Bounded encrypted local area, explicit freshness and source, two offline visits survive restart and sync twice exactly once. Review moves, logout, revocation and storage failures | implemented needing acceptance | Exercise expiry, quota, two tabs, update with pending visits and revoked reconnect | agent_geo | 89a9b6b | [Offline](TEST-EVIDENCE.md) | Candidate rerun |
+
+تخص الأدلة السابقة الالتزام المذكور في كل صف. يلزم فحص النسخة الحالية قبل الاعتماد، ويحتاج التحقق الميداني إلى جهاز حقيقي.

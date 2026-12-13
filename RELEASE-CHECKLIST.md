@@ -29,3 +29,8 @@
 
 - [x] Release build, both clients, scoped tests, authenticated bilingual smoke and isolated database inventory restore. [Evidence](docs/TEST-EVIDENCE.md)
 - [ ] Confirm clean-host startup, full P0/P1 journeys, production recovery, off-host recovery, accessibility, performance and CI at the final candidate.
+
+## Field and evidence candidate
+
+- [ ] Verify all [P0 and P1 scenarios](docs/ACCEPTANCE.md) against the candidate including reconnect denial, competing tabs and worker update.
+- [ ] Verify a trusted local scanner with the deployed service identity and same-origin field API routing. Check both a clean file and scanner unavailability. Keep development credentials and fixtures out of production.

@@ -19,6 +19,7 @@ Use the authenticated tenant dashboard. All routes under `/api/v1/geo` require `
 
 | Route | Additional grant | Behavior |
 | --- | --- | --- |
+| GET field-access | Inspect and Export | Return authenticated tenant, actor and authorized unit for the offline page. Use the same-origin API proxy |
 | GET units, GET workspace | — | List visible units or load one register and revision |
 | POST manage | Manage | Send code, label, category, longitude and latitude |
 | POST import | Manage | Submit a GeoJSON FeatureCollection as `collection`. Each feature requires Point geometry, numeric [longitude, latitude] and properties code, label and category |
@@ -36,7 +37,7 @@ With Inspect and Files.Upload, select one private JPEG or PNG up to 5 MiB. Files
 
 1. With Inspect and Export, filter to 1–250 points. Check size and layer. Use a dedicated device and a unique passphrase of at least 12 characters. Save the area over HTTPS or localhost, then open the field page before leaving coverage.
 2. Reopen `/geo-field/index.html` on the same origin. Unlock and choose a point. Queue up to 100 findings. The local WGS84 grid uses the selected records only. Pending findings remain on this browser. The field page locks after 15 minutes or on expiry.
-3. Reconnect within 24 hours. Return to the original register and use Review and sync. Check current records before confirming a revision change. If a position changed, compare both positions and reconcile manually. Never erase the only copy of an unsynced visit.
-4. After confirmation erase the area. Sign-out, tenant changes and impersonation transitions remove the encrypted copy. Remote revocation cannot recall a disconnected copy. A denied sync clears it. Expiry prevents unlock, with cleanup on the next valid unlock attempt. No passphrase recovery is available.
+3. Reconnect within 24 hours. Return to the original register and use Review and sync. Check current records before confirming a revision change. If a position changed, compare the old and current coordinates. Check only visits you can associate with the new position and confirm. Unchecked visits stay on the device while other visits sync. Never erase the only copy of an unsynced visit.
+4. After confirmation erase the area. Sign-out, tenant changes and impersonation transitions remove the encrypted copy. Remote revocation cannot recall a disconnected copy. Opening the field page online or reconnecting an unlocked page rechecks access. A 403 clears that copy. For an expired session, return to the dashboard to renew before unlocking again. Expiry prevents unlock, with cleanup on the next valid unlock attempt. No passphrase recovery is available.
 
 See [limitations](known-limitations.md), [deployment](deployment.md) and [tests](testing.md).
