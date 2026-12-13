@@ -12,9 +12,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GhaylGeo.Modules.Files.Features.v1.GetFileDownloadUrl;
 
-internal static class PrivateEvidenceEndpoint
+internal static class GetPrivateEvidenceEndpoint
 {
-    internal static void MapPrivateEvidenceEndpoint(this IEndpointRouteBuilder routes) =>
+    internal static RouteHandlerBuilder MapGetPrivateEvidenceEndpoint(this IEndpointRouteBuilder routes) =>
         routes.MapGet("/{id:guid}/evidence", DownloadAsync)
             .NoAuditBody().WithName("DownloadPrivateEvidence").RequireAuthorization();
 
