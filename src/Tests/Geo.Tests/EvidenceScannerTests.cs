@@ -14,9 +14,9 @@ public sealed class EvidenceScannerTests
 {
     private static EvidenceScanner Scanner(string? engine = null, int? port = null)
     {
-        var config = new ConfigurationManager();
-        config["Geo:EvidenceScanner"] = engine;
-        config["Geo:ClamdPort"] = port?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var config = Substitute.For<IConfiguration>();
+        config["Geo:EvidenceScanner"].Returns(engine);
+        config["Geo:ClamdPort"].Returns(port?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var host = Substitute.For<IHostEnvironment>();
         host.EnvironmentName.Returns(Environments.Production);
         return new EvidenceScanner(config, host, NullLogger<EvidenceScanner>.Instance);

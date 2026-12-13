@@ -28,7 +28,7 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
         var (userId, email) = await new OrganizationScenario(_factory).CreateUserAsync(admin, grants);
         using var member = await _auth.CreateAuthenticatedClientAsync(email, TestConstants.DefaultPassword);
         var endpoint = $"{Prefix}/field-access?unit={unit}";
-        Guid last = default;
+        var last = Guid.Empty;
         foreach (var permission in grants)
         {
             (await member.GetAsync(endpoint)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
