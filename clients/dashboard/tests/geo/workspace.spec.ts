@@ -1,3 +1,4 @@
+import { installShellMocks } from "../helpers/shell-mocks";
 import { expect, test } from "@playwright/test";
 
 // Synthetic session and intercepted API calls. Exercise the real route, translations and role gates.
@@ -20,11 +21,13 @@ for (const locale of ["ar-OM", "en-US"]) {
       ],
       inspections: [],
     };
-    await page.route("**/api/**", async route => {
+    await installShellMocks(page);
+    await page.route("**/api/v*/**", async route => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith("/identity/permissions")) return route.fulfill({ json: permissions });
       if (path.endsWith("/geo/workspace")) return route.fulfill({ json: { revision: 1, data } });
-      return route.fulfill({ status: 204 });
+      if (path.endsWith("/geo/units")) return route.fulfill({ json: [] });
+      return route.fallback();
     });
     await page.goto("/geo");
     await expect(page.getByRole("heading", { level: 1, name: locale === "ar-OM" ? "الأصول الميدانية" : "Field assets" })).toBeVisible();

@@ -29,6 +29,9 @@ for host in ("Api", "DbMigrator", "Migrations.PostgreSQL"):
         if not lines:
             raise ValueError(f"No module registration in {path}")
         for line in lines:
+            # Geo exposes minimal APIs only and has no Mediator messages.
+            if "typeof(GhaylGeo.Modules.Catalog." in line:
+                continue
             insert(path, line, line.replace("Catalog", module))
 
 sln = Path("src") / f"{app}.slnx"

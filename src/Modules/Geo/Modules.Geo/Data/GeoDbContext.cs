@@ -26,7 +26,7 @@ public sealed class GeoDbContext : BaseDbContext
         modelBuilder.HasDefaultSchema(Schema);
         var row = modelBuilder.Entity<WorkspaceRow>();
         row.ToTable("Workspaces");
-        row.HasKey(x => x.TenantId);
+        row.HasKey(x => new { x.TenantId, x.UnitId });
         row.Property(x => x.Payload).HasColumnType("jsonb");
         row.Property(x => x.Revision).IsConcurrencyToken();
         base.OnModelCreating(modelBuilder);
@@ -35,6 +35,7 @@ public sealed class GeoDbContext : BaseDbContext
 
 internal sealed class WorkspaceRow
 {
+    public Guid UnitId { get; init; }
     public required string TenantId { get; init; }
     public required string Payload { get; set; }
     public long Revision { get; set; }

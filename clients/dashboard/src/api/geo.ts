@@ -1,29 +1,37 @@
 import { apiFetch } from "@/lib/api-client";
 
-type Asset = { code: string; label: string; category: string; longitude: number; latitude: number };
+export type Asset = { code: string; label: string; category: string; longitude: number; latitude: number };
 export type Condition = "good" | "repair" | "unknown";
 type Data = {
   assets: (Asset & { id: string })[];
-  inspections: { assetId: string; condition: Condition; note: string; author: string; recorded: string }[];
+  inspections: { assetId: string; condition: Condition; note: string; author: string; recorded: string; attachment?: string; requestId?: string }[];
 };
 export type Edit =
   | ({ route: "manage" } & Asset)
-  | { route: "update"; id: string; condition: string; note: string };
+  | { route: "import"; collection: unknown }
+  | { route: "update"; id: string; condition: string; note: string; requestId: string; attachment?: string };
 
-type ResponseData = { revision: number; data: Data };
+export type ResponseData = { revision: number; data: Data };
 const base = "/api/v1/geo";
-export const readWorkspace = () => apiFetch<ResponseData>(base + "/workspace");
+const scope = (unit: string) => unit ? "?unit=" + encodeURIComponent(unit) : "";
+export const readUnits = () => apiFetch<{ id: string; name: string; arabicName?: string }[]>(base + "/units");
+export const readWorkspace = (unit: string) => apiFetch<ResponseData>(base + "/workspace" + scope(unit));
 
-export function saveWorkspace({ revision, edit }: { revision: number; edit: Edit }) {
+export function saveWorkspace({ unit, revision, edit }: { unit: string; revision: number; edit: Edit }) {
   const { route, ...payload } = edit;
-  return apiFetch<ResponseData>(base + "/" + route, {
+  return apiFetch<ResponseData>(base + "/" + route + scope(unit), {
     method: "POST",
     body: JSON.stringify({ revision, ...payload }),
   });
 }
 
-export async function exportAssets(condition: Condition | "all") {
-  const filter = condition === "all" ? "" : "?condition=" + encodeURIComponent(condition);
+type Filters = { condition: Condition | "all"; unit: string; category: string; q: string };
+export async function exportAssets({ condition, unit, category, q }: Filters) {
+  const params = new URLSearchParams(scope(unit));
+  if (condition !== "all") params.set("condition", condition);
+  if (category) params.set("category", category);
+  if (q.trim()) params.set("q", q.trim());
+  const filter = "?" + params.toString();
   const blob = await apiFetch<Blob>(base + "/export" + filter, { responseType: "blob" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);

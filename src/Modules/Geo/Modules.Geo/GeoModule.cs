@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using GhaylGeo.Modules.Organizations.Contracts;
 using GhaylGeo.Framework.Persistence;
 using GhaylGeo.Framework.Shared.Constants;
 using GhaylGeo.Framework.Shared.Identity.Authorization;
@@ -27,6 +28,7 @@ public sealed class GeoModule : IModule
         builder.Services.AddHeroDbContext<GeoDbContext>();
         builder.Services.AddScoped<IDbInitializer, GeoDbInitializer>();
         builder.Services.AddScoped<WorkspaceService>();
+        builder.Services.AddSingleton<IOrganizationScopePermissions, GeoScopes>();
     }
 
     public void ConfigureMiddleware(IApplicationBuilder app)
@@ -41,16 +43,28 @@ public sealed class GeoModule : IModule
         var group = endpoints.MapGroup("api/v{version:apiVersion}/geo")
             .WithTags("Geo").WithApiVersionSet(versions).RequireAuthorization();
 
+        group.MapGet("/units", async (IOrganizationParticipants units, CancellationToken ct) =>
+            Results.Ok(await units.ListActiveUnitsAsync(GeoPermissions.View, ct).ConfigureAwait(false)))
+            .WithName("ListGeoUnits").RequirePermission(GeoPermissions.View);
         group.MapGet("/workspace", (WorkspaceService service, CancellationToken ct) => service.ReadAsync(ct))
             .WithName("GetGeoWorkspace").RequirePermission(GeoPermissions.View);
         group.MapPost("/manage", (ManageWorkspace command, WorkspaceService service, CancellationToken ct) =>
             service.ApplyAsync(command.Revision, (state, actor) => state.Manage(command, actor), ct))
             .WithName("ManageGeoWorkspace").RequirePermission(GeoPermissions.View, GeoPermissions.Manage);
+        group.MapPost("/import", (ImportWorkspace command, WorkspaceService service, CancellationToken ct) =>
+            service.ApplyAsync(command.Revision, static (_, _) => false, ct, batch: command))
+            .WithName("ImportGeoWorkspace").RequirePermission(GeoPermissions.View, GeoPermissions.Manage);
         group.MapPost("/update", (UpdateWorkspace command, WorkspaceService service, CancellationToken ct) =>
-            service.ApplyAsync(command.Revision, (state, actor) => state.Update(command, actor), ct))
+            service.ApplyAsync(command.Revision, (state, actor) => state.Update(command, actor), ct, GeoPermissions.Inspect, command))
             .WithName("UpdateGeoWorkspace").RequirePermission(GeoPermissions.View, GeoPermissions.Inspect);
-        group.MapGet("/export", (string? condition, WorkspaceService service, CancellationToken ct) =>
-            service.ExportAsync(condition, ct))
+        group.MapGet("/export", (string? condition, string? category, string? q, WorkspaceService service, CancellationToken ct) =>
+            service.ExportAsync(condition, ct, category, q))
             .WithName("ExportGeoWorkspace").RequirePermission(GeoPermissions.View, GeoPermissions.Export);
     }
+}
+
+internal sealed class GeoScopes : IOrganizationScopePermissions
+{
+    public IReadOnlyCollection<string> Permissions { get; } =
+        [GeoPermissions.View, GeoPermissions.Manage, GeoPermissions.Inspect, GeoPermissions.Export];
 }

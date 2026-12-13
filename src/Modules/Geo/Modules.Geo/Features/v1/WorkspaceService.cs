@@ -7,15 +7,32 @@ using GhaylGeo.Modules.Geo.Data;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using GhaylGeo.Modules.Geo.Contracts.Authorization;
+using GhaylGeo.Modules.Organizations.Contracts;
 
 namespace GhaylGeo.Modules.Geo.Features.v1;
 
 internal sealed class WorkspaceService(
     GeoDbContext db,
     IMultiTenantContextAccessor<AppTenantInfo> tenant,
-    IHttpContextAccessor http)
+    IHttpContextAccessor http,
+    IOrganizationAccess? access = null,
+    IOrganizationParticipants? participants = null)
 {
     private readonly string? _tenantId = tenant.MultiTenantContext.TenantInfo?.Id;
+
+    private Guid _unit;
+
+    private async Task<bool> AllowedAsync(string permission, CancellationToken ct)
+    {
+        var query = http.HttpContext!.Request.Query;
+        if (!query.TryGetValue("unit", out var value)) return true; // Explicit tenant-wide register.
+        if (!Guid.TryParse(value, out _unit) || _unit == Guid.Empty || access is null || participants is null)
+            return false;
+        return await participants.IsActiveUnitAsync(_unit, ct).ConfigureAwait(false)
+            && await access.CanAccessAsync(_unit, GeoPermissions.View, ct).ConfigureAwait(false)
+            && (permission == GeoPermissions.View || await access.CanAccessAsync(_unit, permission, ct).ConfigureAwait(false));
+    }
 
     private string? ScopedActor()
     {
@@ -29,7 +46,7 @@ internal sealed class WorkspaceService(
     }
 
     private Task<WorkspaceRow?> LoadAsync(CancellationToken ct) =>
-        db.Workspaces.SingleOrDefaultAsync(row => row.TenantId == _tenantId, ct);
+        db.Workspaces.SingleOrDefaultAsync(row => row.TenantId == _tenantId && row.UnitId == _unit, ct);
 
     private static Workspace Decode(WorkspaceRow? row) => row is null
         ? new Workspace()
@@ -37,32 +54,46 @@ internal sealed class WorkspaceService(
 
     internal async Task<IResult> ReadAsync(CancellationToken ct)
     {
-        if (ScopedActor() is null) return Results.Forbid();
+        if (ScopedActor() is null || !await AllowedAsync(GeoPermissions.View, ct).ConfigureAwait(false)) return Results.Forbid();
         var row = await LoadAsync(ct).ConfigureAwait(false);
         return Results.Ok(new { revision = row?.Revision ?? 0, data = Decode(row) });
     }
 
-    internal async Task<IResult> ExportAsync(string? condition, CancellationToken ct)
+    internal async Task<IResult> ExportAsync(string? condition, CancellationToken ct, string? category = null, string? q = null)
     {
-        if (ScopedActor() is null) return Results.Forbid();
+        if (ScopedActor() is null || !await AllowedAsync(GeoPermissions.Export, ct).ConfigureAwait(false)) return Results.Forbid();
+        if (category?.Length > 80 || q?.Length > 140) return Results.BadRequest();
         if (condition is not (null or "good" or "repair" or "unknown")) return Results.BadRequest();
         var row = await LoadAsync(ct).ConfigureAwait(false);
-        return Results.Json(Decode(row).Export(condition), contentType: "application/geo+json");
+        return Results.Json(Decode(row).Export(condition, category, q), contentType: "application/geo+json");
     }
 
-    internal async Task<IResult> ApplyAsync(long revision, Func<Workspace, string, bool> edit, CancellationToken ct)
+    internal async Task<IResult> ApplyAsync(long revision, Func<Workspace, string, bool> edit, CancellationToken ct, string permission = GeoPermissions.Manage,
+        UpdateWorkspace? inspection = null, ImportWorkspace? batch = null)
     {
         var actor = ScopedActor();
-        if (actor is null || string.IsNullOrWhiteSpace(_tenantId)) return Results.Forbid();
+        if (actor is null || string.IsNullOrWhiteSpace(_tenantId) || !await AllowedAsync(permission, ct).ConfigureAwait(false)) return Results.Forbid();
         var row = await LoadAsync(ct).ConfigureAwait(false);
-        if ((row?.Revision ?? 0) != revision) return Results.Conflict();
         var state = Decode(row);
-        if (!edit(state, actor)) return Results.UnprocessableEntity();
+        if (inspection?.RequestId is Guid key && state.Inspections.Find(i => i.RequestId == key) is { } previous)
+        {
+            if (previous.Author != actor || previous.AssetId != inspection.Id || previous.Condition != inspection.Condition
+                || previous.Note != inspection.Note?.Trim() || previous.Attachment != inspection.Attachment)
+                return Results.Conflict();
+            return Results.Ok(new { revision = row!.Revision, data = state });
+        }
+        if ((row?.Revision ?? 0) != revision) return Results.Conflict();
+        if (batch is not null)
+        {
+            int invalidRow = state.Import(batch.Collection, actor);
+            if (invalidRow != 0) return Results.UnprocessableEntity(new { invalidRow });
+        }
+        else if (!edit(state, actor)) return Results.UnprocessableEntity();
         var payload = JsonSerializer.Serialize(state);
         if (payload.Length > 4_000_000) return Results.UnprocessableEntity();
         if (row is null)
         {
-            row = new WorkspaceRow { TenantId = _tenantId, Payload = payload };
+            row = new WorkspaceRow { UnitId = _unit, TenantId = _tenantId, Payload = payload };
             db.Workspaces.Add(row);
         }
         row.Payload = payload;

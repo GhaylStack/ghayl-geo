@@ -30,5 +30,17 @@
   "condition": "Condition",
   "choose": "Choose condition",
   "note": "Finding",
-  "record": "Save inspection"
+  "record": "Save inspection",
+  "unit": "Register",
+  "shared": "Shared with the whole tenant",
+  "search": "Search by code or name",
+  "layer": "Category layer",
+  "importHelp": "GeoJSON Points · longitude first · 2 MB max",
+  "import": "Import all points",
+  "row": "Check feature number",
+  "fileError": "Check file size, UTF-8 and format.",
+  "attach": "Optional UTF-8 text file · 8 KiB",
+  "download": "Download text attachment",
+  "gps": "Show my location once",
+  "gpsError": "Location unavailable. Check device permission."
 }
