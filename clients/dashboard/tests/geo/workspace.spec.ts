@@ -65,3 +65,57 @@ for (const locale of ["ar-OM", "en-US"]) {
     await expect(page.locator("input[name=note]")).toHaveCount(0);
   });
 }
+
+test("Geo import previews longitude first and dashboard sign-out locks the other field tab", async ({ page, context }) => {
+  const permissions = ["View", "Manage", "Inspect", "Export"].map(action => "Permissions.Geo.Workspace." + action);
+  await installShellMocks(page);
+  await page.route("**/api/v1/identity/permissions", route => route.fulfill({ json: permissions }));
+  await page.route("**/api/v1/geo/units", route => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/geo/workspace", route => route.fulfill({
+    json: { revision: 0, data: { assets: [], inspections: [] } },
+  }));
+  await page.goto("/config.json");
+  await page.evaluate(grants => {
+    const token = btoa(JSON.stringify({ sub: "owner", tenant: "acme", exp: Math.floor(Date.now() / 1000) + 3600 }));
+    localStorage.setItem("GhaylGeo.dashboard.accessToken", "e30." + token + ".mock");
+    localStorage.setItem("GhaylGeo.dashboard.tenant", "acme");
+    localStorage.setItem("GhaylGeo.dashboard.permissions", JSON.stringify(grants));
+    localStorage.setItem("GhaylGeo.dashboard.lng", "en-US");
+  }, permissions);
+  await page.goto("/geo");
+  const point = { code: "A-01", label: "مرفق", category: "Park" };
+  const feature = { type: "Feature", geometry: { type: "Point", coordinates: [58.4059, 23.588] }, properties: point };
+  await page.locator("main input[accept*='geojson']").setInputFiles({
+    name: "points.geojson", mimeType: "application/geo+json",
+    buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [feature] })),
+  });
+  await expect(page.locator("main thead th")).toHaveText(["#", "Asset code", "Longitude", "Latitude"]);
+  await expect(page.locator("main tbody td")).toHaveText(["1", "A-01", "58.4059", "23.588"]);
+  const pass = await page.evaluate(async properties => {
+    const modulePath = "/geo-field/vault.js";
+    const { openVault } = await import(/* @vite-ignore */ modulePath);
+    const passphrase = crypto.randomUUID();
+    const created = Date.now();
+    await openVault(passphrase, {
+      scope: JSON.stringify(["acme", "owner", ""]), created, expires: created + 86400000, revision: 1,
+      assets: [{ ...properties, id: "first", longitude: 58.4059, latitude: 23.588 }], pending: [],
+    });
+    return passphrase;
+  }, point);
+  const field = await context.newPage();
+  await field.route("**/api/v1/geo/field-access", route => route.fulfill({
+    json: { tenant: "acme", actor: "owner", unit: "" },
+  }));
+  await field.goto("/geo-field/index.html");
+  await field.locator("input").fill(pass);
+  await field.locator("#open").click();
+  await expect(field.locator("#coordinates")).toHaveText("58.4059, 23.588");
+  await page.bringToFront();
+  await page.getByRole("button", { name: "Open profile menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/login/);
+  await field.bringToFront();
+  await expect(field.locator("#unlock")).toBeVisible();
+  expect(await field.evaluate(() => localStorage.getItem("GhaylGeo.dashboard.field.v1"))).toBeNull();
+});
