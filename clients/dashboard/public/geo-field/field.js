@@ -70,10 +70,25 @@ el("unlock").onsubmit = async event => {
     setTimeout(lock, Math.min(900000, data.expires - Date.now()));
     const select = el("asset");
     for (const asset of data.assets) select.add(new Option(asset.code + " · " + asset.label, asset.id));
+    const layer = data.aerial;
+    if (layer && (!layer.image.startsWith("data:image/jpeg;base64,") ||
+        !(-180 <= layer.west && layer.west < layer.east && layer.east <= 180 &&
+          -90 <= layer.south && layer.south < layer.north && layer.north <= 90))) return lock();
+    let visible = Boolean(layer);
+    const toggle = el("imagery");
+    toggle.hidden = !layer;
+    toggle.onclick = () => {
+      visible = !visible;
+      select.onchange();
+    };
     select.onchange = () => {
       const asset = data.assets[select.selectedIndex];
       const xs = data.assets.map(a => a.longitude);
       const ys = data.assets.map(a => a.latitude);
+      if (visible) {
+        xs.push(layer.west, layer.east);
+        ys.push(layer.south, layer.north);
+      }
       const mx = (Math.max(...xs) + Math.min(...xs)) / 2;
       const my = (Math.max(...ys) + Math.min(...ys)) / 2;
       const scale = Math.min(270 / Math.max(0.0001, Math.max(...xs) - Math.min(...xs)),
@@ -87,10 +102,23 @@ el("unlock").onsubmit = async event => {
         return dot;
       });
       el("grid").replaceChildren(...dots, dots[select.selectedIndex]);
+      if (visible) {
+        const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+        image.setAttribute("href", layer.image);
+        image.setAttribute("preserveAspectRatio", "none");
+        image.setAttribute("x", 150 + (layer.west - mx) * scale);
+        image.setAttribute("y", 100 - (layer.north - my) * scale);
+        image.setAttribute("width", (layer.east - layer.west) * scale);
+        image.setAttribute("height", (layer.north - layer.south) * scale);
+        el("grid").prepend(image);
+      }
+      toggle.textContent = visible ? t("Hide image", "إخفاء الصورة") : t("Show image", "عرض الصورة");
       el("coordinates").textContent = asset.longitude + ", " + asset.latitude;
     };
     select.onchange();
-    el("source").textContent = t("Local WGS84 points · no basemap","نقاط WGS84 محلية · دون خريطة أساس") +
+    el("source").textContent = (layer
+      ? t("Local WGS84 image", "صورة WGS84 محلية") + " · " + layer.source + " · " + layer.license
+      : t("Local WGS84 points · no basemap","نقاط WGS84 محلية · دون خريطة أساس")) +
       " · " + new Date(data.created).toLocaleString(document.documentElement.lang);
     function render() {
       el("status").textContent = t("Pending on device · ","بانتظار المزامنة · ") + data.pending.length;
@@ -108,8 +136,10 @@ el("unlock").onsubmit = async event => {
       el("queue").disabled = true;
       const pending = [...data.pending, { route: "update", id: select.value, requestId: crypto.randomUUID(),
         condition: el("choice").value, note }];
+      // Do not leave protected points visible after an online session check fails.
+      try { await verify(vault); }
+      catch { lock(); return; }
       try {
-        await verify(vault);
         await save({ ...data, pending });
         data.pending = pending;
         document.querySelector("textarea").value = "";

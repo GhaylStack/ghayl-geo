@@ -1,3 +1,4 @@
+import type { AerialLayer } from "./aerial";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -11,13 +12,13 @@ type Point = Asset & { id: string };
 type Visit = Extract<Edit, { route: "update" }>;
 type Pack = {
   scope: string; created: number; expires: number; revision: number;
-  assets: Point[]; pending: Visit[];
+  assets: Point[]; pending: Visit[]; aerial?: AerialLayer;
 };
 type Conflict = { edit: Visit; original: Point; live?: Point };
 type Feature = { id: string; geometry: { type: string; coordinates: number[] }; properties: Asset };
 type Vault = { erase: () => Promise<void>; check: () => void; data: Pack; save: (next: Pack) => Promise<void> };
 type Props = {
-  subject: string[]; assets: Point[]; revision: number; filters: Parameters<typeof fetchExport>[0];
+  aerial?: AerialLayer; subject: string[]; assets: Point[]; revision: number; filters: Parameters<typeof fetchExport>[0];
   refresh: (result: ResponseData) => void;
 };
 
@@ -26,7 +27,7 @@ const modulePath = "/geo-field/vault.js";
 const project = ({ id, code, label, category, longitude, latitude }: Point) =>
   ({ id, code, label, category, longitude, latitude });
 
-export function FieldPack({ subject, assets, revision, filters, refresh }: Props) {
+export function FieldPack({ aerial, subject, assets, revision, filters, refresh }: Props) {
   const { t, i18n } = useTranslation("geo");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -46,7 +47,7 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
   }, []);
   const scope = JSON.stringify([...subject, filters.unit]);
   const points = assets.map(project);
-  const size = new Blob([JSON.stringify(points)]).size;
+  const size = new Blob([JSON.stringify({ assets: points, aerial })]).size;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -105,7 +106,7 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
         });
         checkSession();
         const created = new Date().getTime();
-        await openVault(pass, { scope, created, expires: created + 86400000, revision, assets: points, pending: [] });
+        await openVault(pass, { scope, created, expires: created + 86400000, revision, assets: points, pending: [], aerial });
         setStatus(t("ready"));
         setExists(true);
         form.reset();
@@ -187,6 +188,7 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
   return <details className="space-y-2 rounded-xl border border-[var(--color-border)] p-4">
     <summary className="cursor-pointer font-semibold">{t("field")}</summary>
     <p>{t("retention")}</p>
+    {aerial && <p>{t(exists ? "aerialExisting" : "aerialOffline")}</p>}
     {!exists && <p>{t("assets")} · {points.length}/250 · {size.toLocaleString(i18n.language)} {t("bytes")}</p>}
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
       {conflicts.map(({ edit, original, live }) => <label className="w-full break-words" key={review + ":" + edit.requestId}>

@@ -1,3 +1,4 @@
+import { AerialControls, type AerialLayer } from "./aerial";
 import { FieldPack } from "./field";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,6 +56,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const [category, setCategory] = useState("");
   const [q, setQuery] = useState("");
   const [locating, setLocating] = useState(false);
+  const [aerial, setAerial] = useState<AerialLayer>();
   const [location, setLocation] = useState("");
   const [fileError, setFileError] = useState(false);
   const [reading, setReading] = useState(false);
@@ -129,6 +131,10 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const history = data.inspections.filter(item => item.assetId === selected?.id).reverse();
   const xs = visible.map(a => a.longitude);
   const ys = visible.map(a => a.latitude);
+  if (aerial) {
+    xs.push(aerial.west, aerial.east);
+    ys.push(aerial.south, aerial.north);
+  }
   const west = Math.min(...xs);
   const east = Math.max(...xs);
   const north = Math.max(...ys);
@@ -137,6 +143,35 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const span = Math.max(east - west, north - south, 0.0001);
   const midX = (west + east) / 2;
   const midY = (north + south) / 2;
+
+  const map = (
+    <div className={panel}>
+      <h2 className="font-semibold">{t("grid")}</h2>
+      <p>{t(aerial ? "aerialOrientation" : "orientation")}</p>
+      <div dir="ltr" className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-muted)]">
+        {aerial && <img src={aerial.image} alt={t("aerial")} draggable={false}
+          className="absolute max-w-none" style={{
+            left: (50 + 80 * (aerial.west - midX) / span) + "%",
+            top: (50 - 80 * (aerial.north - midY) / span) + "%",
+            width: 80 * (aerial.east - aerial.west) / span + "%",
+            height: 80 * (aerial.north - aerial.south) / span + "%",
+          }} />}
+        <svg aria-hidden="true" className="absolute inset-0 size-full opacity-20" viewBox="0 0 100 100">
+          {Array.from({ length: 9 }, (_, idx) => (idx + 1) * 10).map(pos => <path key={pos}
+            d={`M${pos} 0V100 M0 ${pos}H100`} fill="none" stroke="currentColor" strokeWidth="0.2" />)}
+        </svg>
+        {visible.map((asset, index) => <button key={asset.id} type="button"
+          title={asset.code} aria-label={asset.code + " · " + asset.label}
+          aria-pressed={selected?.id === asset.id}
+          className="absolute grid size-7 place-items-center rounded-full border bg-[var(--color-card)] text-xs font-semibold focus-visible:z-20 focus-visible:outline-2 aria-pressed:z-10 aria-pressed:bg-[var(--color-primary)] aria-pressed:text-[var(--color-primary-foreground)]"
+          style={{ left: (50 + 80 * (asset.longitude - midX) / span) + "%",
+            top: (50 - 80 * (asset.latitude - midY) / span) + "%", transform: "translate(-50%, -50%)" }}
+          onClick={() => select(asset.id)}>{index + 1}</button>)}
+      </div>
+      {selected && <p dir="ltr" className="text-center tabular-nums">{selected.longitude}, {selected.latitude}</p>}
+      {aerial && <p className="break-words">{t("source")} · <bdi>{aerial.source}</bdi> · <bdi>{aerial.license}</bdi></p>}
+    </div>
+  );
 
   return <main className="space-y-4 text-sm">
     <h1 className="text-2xl font-semibold">{t("heading")}</h1>
@@ -198,29 +233,14 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
       </Button>)}
       {canExport && <Button disabled={download.isPending || !visible.length} onClick={() => download.mutate({ unit, condition: filter, category, q })}>{t("export")}</Button>}
     </div>
-    {canInspect && canExport && <FieldPack subject={subject} assets={visible} revision={revision}
+    <AerialControls onChange={setAerial} />
+    {canInspect && canExport && <FieldPack aerial={aerial} subject={subject} assets={visible} revision={revision}
       filters={{ unit, category, q, condition: filter }} refresh={result => cache.setQueryData(queryKey, result)} />}
     {download.isError && <p role="alert">{t("exportFailed")}</p>}
+    {!selected && aerial && map}
     {!selected ? <p>{data.assets.length ? t("noMatch") : t("empty")}</p> : <>
       <section className="grid gap-4 md:grid-cols-2">
-        <div className={panel}>
-          <h2 className="font-semibold">{t("grid")}</h2>
-          <p>{t("orientation")}</p>
-          <div dir="ltr" className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-muted)]">
-            <svg aria-hidden="true" className="absolute inset-0 size-full opacity-20" viewBox="0 0 100 100">
-              {Array.from({ length: 9 }, (_, idx) => (idx + 1) * 10).map(pos => <path key={pos}
-                d={`M${pos} 0V100 M0 ${pos}H100`} fill="none" stroke="currentColor" strokeWidth="0.2" />)}
-            </svg>
-            {visible.map((asset, index) => <button key={asset.id} type="button"
-              title={asset.code} aria-label={asset.code + " · " + asset.label}
-              aria-pressed={selected.id === asset.id}
-              className="absolute grid size-7 place-items-center rounded-full border bg-[var(--color-card)] text-xs font-semibold focus-visible:z-20 focus-visible:outline-2 aria-pressed:z-10 aria-pressed:bg-[var(--color-primary)] aria-pressed:text-[var(--color-primary-foreground)]"
-              style={{ left: (50 + 80 * (asset.longitude - midX) / span) + "%",
-                top: (50 - 80 * (asset.latitude - midY) / span) + "%", transform: "translate(-50%, -50%)" }}
-              onClick={() => select(asset.id)}>{index + 1}</button>)}
-          </div>
-          <p dir="ltr" className="text-center tabular-nums">{selected.longitude}, {selected.latitude}</p>
-        </div>
+        {map}
         <div className={panel}>
           <h2 className="font-semibold">{t("assets")} · {visible.length}</h2>
           <div className="max-h-96 space-y-2 overflow-auto">
