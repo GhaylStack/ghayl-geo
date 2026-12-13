@@ -51,3 +51,7 @@ Release build, 13/13 unit, 64/64 architecture, 2/2 product HTTP and 106/106 addi
 Added server and local field identity checks, current unit grant checks on reconnect, stale area rejection, per-visit relocation review and local antivirus adapters for Geo evidence. [Acceptance](docs/ACCEPTANCE.md) tracks remaining verification. No schema change. Do not release this checkpoint.
 
 Next, build the Release solution with warnings as errors and dashboard dist. Set GEO_DASHBOARD_DIST to that dist and Geo__EvidenceScanner to WindowsDefender for the disposable Windows run. Run Geo.Tests, Architecture.Tests, Integration.Tests filtered by FullyQualifiedName~Tests.Geo., Node vault tests and the Chromium dashboard spec. Regenerate the bilingual site and recheck the handbook. Keep hosted verification and deployment gates open.
+
+## Geo verification checkpoint · d21d311
+
+[Acceptance](docs/ACCEPTANCE.md) records ten software criteria. Backend `3ec07e9` passed Release, 17 unit, 64 architecture and 30 non-browser integration cases. One additional browser case failed before the form submission fix, then passed at `d21d311`. Direct API restart with bilingual persistence passed at that revision. The mocked suite passed 3/3 at `08befbc`. See [reproduction and limits](docs/TEST-EVIDENCE.md#candidate-http). The coordinator owns ClamAV and paired recovery. Physical device and deployment gates remain open.

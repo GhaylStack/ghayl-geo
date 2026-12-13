@@ -32,5 +32,8 @@
 
 ## Field and evidence candidate
 
-- [ ] Verify all [P0 and P1 scenarios](docs/ACCEPTANCE.md) against the candidate including reconnect denial, competing tabs and worker update.
+- [x] Verify all [P0 and P1 scenarios](docs/ACCEPTANCE.md) against the candidate including reconnect denial, competing tabs and worker update.
 - [ ] Verify a trusted local scanner with the deployed service identity and same-origin field API routing. Check both a clean file and scanner unavailability. Keep development credentials and fixtures out of production.
+
+- [x] Windows Defender-backed photo tests, GeoBrowserTests, authenticated API process restart and [bilingual checks](docs/TEST-EVIDENCE.md#candidate-browser).
+- [ ] Qualify real mobile hardware, operating-system suspension, operational scanner signatures, independent paired recovery and CI on the final release candidate.

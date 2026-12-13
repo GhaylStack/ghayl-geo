@@ -126,3 +126,48 @@ Reproduce from the solution root using the project and filters in product.json. 
 ## Field and photo candidate · 0f51c48
 
 Only `git diff --cached --check` ran before this checkpoint. No build or suite result is attributed to this SHA yet. [Acceptance ledger](ACCEPTANCE.md). The new browser fixture forwards authenticated API traffic to the ASP.NET test host. It deliberately drops two successful update replies, injects a stale GPS callback, simulates quota exhaustion and upgrades an earlier cache version. The ClamAV protocol test uses a loopback fixture. It does not verify a signature database.
+
+## Candidate HTTP
+
+Windows 11, SDK 11.0.101, Node 26.13.1, two .NET processors, PostgreSQL 18.7 and RustFS 1.0.7 in disposable Docker services. Source and test-selection gates passed at `1da7a1b`. The initial Release build failed on CA2000 and S4581 in test fixtures. The rerun at `3ec07e9` passed with zero warnings and errors. Geo.Tests passed 17/17 and Architecture.Tests 64/64. The first integration run passed 30/31 with zero skips. The browser failure and fix are recorded below.
+
+- GeoWorkspaceHttpTests passed 3/3. View-only and foreign writes, unauthorized exports, all three scoped field grants, grant revocation, transactional duplicate rejection, concurrent retry and private photo access were checked. The test asserted the configured WindowsDefender engine, rejected invalid, truncated and metadata-bearing uploads, and compared approved bytes after a subsequent staging write. A different asset could not bind the evidence. Revocation denied both metadata and authenticated downloads. No infected sample was used.
+- Unit cases covered longitude 181, latitude 91, missing and non-numeric coordinates, unsupported geometry, pixel decoding, JPEG metadata, size mismatches, trailing bytes and malformed or unavailable scanner responses. An additional size boundary assertion at `830949e` used a closed stream to verify rejection of a 5,242,881-byte declaration before any read. The initial synchronous disposal raised CA1849 and S6966. Async disposal fixed the warnings-as-errors build of Geo.Tests with --no-dependencies. The rerun passed 17/17. The ClamAV test used a loopback protocol fixture. A real clamd process requires separate validation.
+- TenantHeaderOverrideTests 8/8, PermissionCacheInvalidationTests 5/5, TenantThemeTests 12/12 and TenantThemeCacheTests 1/1 passed. The identity and scope changes from `eee7248` and `c8ba45a` were included.
+- GeoLoadTests 1/1. Importing 1,000 points took 262.9 ms. The test inserted 3,000 observations directly, rejected both overflows and checked 250 filtered features. Ten batches of four concurrent reads produced p50/p95/max 442.5/1309.3/1337.8 ms. Forty filtered exports gave 299.7/1461.6/1496.2 ms. These are shared laptop samples using the ASP.NET test host under concurrent QA load.
+
+## Candidate browser
+
+Node at `1da7a1b` passed 6/6 vault tests. Cases include a same-tenant account swap, concurrent writers, expiry, sign-out, quota and denial cleanup after a newer write. The browser test at `3ec07e9` timed out on the last relocation confirmation. Disabling the form before collecting selections omitted checked visits. Commit `d21d311` captures the choices on submit. TypeScript and Vite rebuilt the dashboard. GeoBrowserTests alone then passed 1/1 in 55 seconds with no skip and the same backend.
+
+Chromium used a persistent profile at 390 px. Requests were forwarded to the authenticated ASP.NET test host. The test selected coincident points by keyboard, rejected a stale area export, preserved manual input on denied, stale and fresh GPS callbacks, and displayed accuracy. GPS values and quota failure were injected. Two visits survived tab contention, offline browser process restart, cache v2 to v3 worker update and two syncs. The worker update used an earlier cache name with the current shell. Two intentionally dropped successful responses yielded one extra inspection after retries. Map, list and downloaded GeoJSON matched without private fields. An unchanged site synced while the moved visit remained pending until checked. Expiry and role revocation on reconnect prevented unlock. No external page request was observed.
+
+At `08befbc`, the separate Chromium mocked-route suite passed 3/3 with one worker. This covered Arabic RTL dark, English LTR light, keyboard and eastward orientation at 390 px, longitude-first import preview and dashboard sign-out locking another field tab. Mocks do not prove API behavior. At `cdbd3dc` the regenerated handbook passed 22 pages and 584 local references with the read-only scope branch checker.
+
+## Candidate restart
+
+At `d21d311` the isolated Windows harness ran DbMigrator apply with seed, seed-demo, the Release API and Vite on ports 16720 and 16721. Readiness returned 200. Chromium signed into a synthetic tenant in Arabic RTL at 360 px and English LTR at 1440 px. It imported two points via the authenticated client, posted Arabic repair and good notes with identical retries, and checked both dates, author presence, order, IDs, category and Arabic search, an empty intersection and eastward marker orientation. After terminating and restarting the API process against the same disposable services, a fresh login in both languages read the same two observations. This checks process restart on one host. Database and object restoration require separate verification.
+
+## Reproduce the candidate checks
+
+Run from a restored checkout on an isolated Windows machine with Defender active and local Docker resources. Use the script from the scope branch only as a read-only checker. The private live harness uses temporary test credentials and is separate from the checked-in browser fixture.
+
+```powershell
+$env:DOTNET_PROCESSOR_COUNT='2'
+$env:Geo__EvidenceScanner='WindowsDefender'
+$env:GEO_DASHBOARD_DIST="$PWD/clients/dashboard/dist"
+python scripts/validate-repository.py
+python .github/scripts/check-product.py
+node --test --test-timeout=20000 scripts/geo-vault.test.mjs
+dotnet build src/GhaylGeo.slnx -c Release -warnaserror --no-restore -m:2
+dotnet test src/Tests/Geo.Tests -c Release --no-build
+dotnet test src/Tests/Architecture.Tests -c Release --no-build
+npm run build --prefix clients/dashboard
+dotnet test src/Tests/Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~Tests.Geo.|FullyQualifiedName~TenantHeaderOverrideTests|FullyQualifiedName~PermissionCacheInvalidationTests|FullyQualifiedName~TenantThemeCacheTests|FullyQualifiedName~TenantThemeTests'
+dotnet test src/Tests/Integration.Tests -c Release --no-build --filter 'FullyQualifiedName~GeoBrowserTests'
+npm run test:e2e --prefix clients/dashboard -- --project=chromium --workers=1 tests/geo/workspace.spec.ts
+node scripts/build-docs.mjs
+git show origin/codex/release-scope:scripts/check-handbook.py | python -X utf8 -
+```
+
+The local run invoked tsc and Vite directly and used an isolated Playwright config on 16721. The equivalent project scripts above use their default port. No physical-device, Linux scanner, hosted CI or production pass is claimed by this run.
