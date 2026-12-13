@@ -65,3 +65,7 @@ The private photo route used a separate loopback ClamAV container. The daemon re
 Populated rollback exited nonzero at the ScopeGeoByUnit guard. It requires archiving scoped registers before reversal. Database and file recovery completed independently.
 
 72 tables and 2 private objects matched on the same host. See [rollback impact](docs/TEST-EVIDENCE.md). Next verify independent-host recovery and hosted checks at the final commit.
+
+## Primary button accessibility · f6ad8c1
+
+Rebuilt both clients after the contrast correction. The focused 40-state Chromium check passed. [Evidence](docs/TEST-EVIDENCE.md)
