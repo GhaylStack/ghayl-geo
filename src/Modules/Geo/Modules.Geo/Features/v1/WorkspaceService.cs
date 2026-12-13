@@ -1,6 +1,6 @@
-using System.Security.Claims;
+using GhaylGeo.Framework.Core.Context;
 using System.Text.Json;
-using GhaylGeo.Framework.Shared.Constants;
+
 using Finbuckle.MultiTenant.Abstractions;
 using GhaylGeo.Framework.Shared.Multitenancy;
 using GhaylGeo.Modules.Geo.Data;
@@ -15,9 +15,9 @@ namespace GhaylGeo.Modules.Geo.Features.v1;
 internal sealed class WorkspaceService(
     GeoDbContext db,
     IMultiTenantContextAccessor<AppTenantInfo> tenant,
-    IHttpContextAccessor http,
+    ICurrentUser user,
     IOrganizationAccess? access = null,
-    IOrganizationParticipants? participants = null)
+    IOrganizationParticipants? participants = null, GeoRequest? request = null)
 {
     private readonly string? _tenantId = tenant.MultiTenantContext.TenantInfo?.Id;
 
@@ -25,8 +25,7 @@ internal sealed class WorkspaceService(
 
     private async Task<bool> AllowedAsync(string permission, CancellationToken ct)
     {
-        var query = http.HttpContext!.Request.Query;
-        if (!query.TryGetValue("unit", out var value)) return true; // Explicit tenant-wide register.
+        if (request?.Unit is not string value) return true; // Explicit tenant-wide register.
         if (!Guid.TryParse(value, out _unit) || _unit == Guid.Empty || access is null || participants is null)
             return false;
         return await participants.IsActiveUnitAsync(_unit, ct).ConfigureAwait(false)
@@ -36,13 +35,12 @@ internal sealed class WorkspaceService(
 
     private string? ScopedActor()
     {
-        var user = http.HttpContext?.User;
-        if (user?.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(_tenantId) ||
+        if (!user.IsAuthenticated() || string.IsNullOrWhiteSpace(_tenantId) ||
             !string.Equals(_tenantId, db.TenantInfo?.Id, StringComparison.Ordinal) ||
-            !string.Equals(_tenantId, user.FindFirst(ClaimConstants.Tenant)?.Value, StringComparison.Ordinal))
+            !string.Equals(_tenantId, user.GetTenant(), StringComparison.Ordinal))
             return null;
-        var actor = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
-        return string.IsNullOrWhiteSpace(actor) ? null : actor;
+        var actor = user.GetUserId();
+        return actor == Guid.Empty ? null : actor.ToString();
     }
 
     private Task<WorkspaceRow?> LoadAsync(CancellationToken ct) =>

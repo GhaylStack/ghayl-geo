@@ -28,6 +28,11 @@ public sealed class GeoModule : IModule
         builder.Services.AddHeroDbContext<GeoDbContext>();
         builder.Services.AddScoped<IDbInitializer, GeoDbInitializer>();
         builder.Services.AddScoped<WorkspaceService>();
+        builder.Services.AddScoped(provider =>
+        {
+            var query = provider.GetRequiredService<IHttpContextAccessor>().HttpContext!.Request.Query;
+            return new GeoRequest(query.TryGetValue("unit", out var unit) ? unit.ToString() : null);
+        });
         builder.Services.AddSingleton<IOrganizationScopePermissions, GeoScopes>();
     }
 
@@ -62,6 +67,8 @@ public sealed class GeoModule : IModule
             .WithName("ExportGeoWorkspace").RequirePermission(GeoPermissions.View, GeoPermissions.Export);
     }
 }
+
+internal sealed record GeoRequest(string? Unit);
 
 internal sealed class GeoScopes : IOrganizationScopePermissions
 {
