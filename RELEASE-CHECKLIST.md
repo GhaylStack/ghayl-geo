@@ -23,3 +23,9 @@
 يحظر اعتماد الإصدار قبل توثيق نجاح CI على النسخة المطلوبة، والبدء النظيف على Windows وLinux، والتحقق على أجهزة حقيقية وفي الاتجاهين والمظهرين، وفحص المحتوى واستعادة الملفات والبيانات واختبار الأداء تحت حمل متزامن. لا تُفعّل مزوّد خرائط دون اعتماد الحقوق والإسناد والتخزين. يبقى الدمج والنشر لدى المنسق.
 
 - [ ] Recheck tests/geo/workspace.spec.ts, GeoBrowserTests and the field page on the pinned runtime. Verify stale GPS and permission denial on physical devices, suspended tabs and service worker upgrade with a pending visit.
+
+
+## Windows review · a56590e
+
+- [x] Release build, both clients, scoped tests, authenticated bilingual smoke and isolated database inventory restore. [Evidence](docs/TEST-EVIDENCE.md)
+- [ ] Confirm clean-host startup, full P0/P1 journeys, production recovery, off-host recovery, accessibility, performance and CI at the final candidate.

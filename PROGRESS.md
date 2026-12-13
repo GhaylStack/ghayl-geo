@@ -40,3 +40,8 @@ After the [second QA cycle](https://github.com/GhaylStack/ghayl-geo/blob/9b40be4
 Windows, Node 26.13.1, `node --test --test-timeout=20000 scripts/geo-vault.test.mjs` passed 4/4, zero skips. The first run stalled after expiry with synchronous lock callbacks. Async callbacks fixed the rerun. Tests use Web Crypto, Web Locks and simulated local storage for stale writers, deadline and extension, sign-out and quota retry. The pinned runtime is 26.14.0.
 
 تُراجع صلاحية المنطقة والجلسة قبل إرسال كل فحص. اجتازت اختبارات التخزين الأربع محليًا، ويبقى التحقق على جهاز ميداني.
+
+
+## Windows checkpoint · a56590e
+
+Release build, 13/13 unit, 64/64 architecture, 2/2 product HTTP and 106/106 additional HTTP tests passed. Chromium mocked suite, 2 passed. Connected login passed in both languages. See [test evidence](docs/TEST-EVIDENCE.md). Resume with clean Windows startup, data-preserving recovery, paired off-host recovery and remaining scope scenarios. Keep the draft open.
