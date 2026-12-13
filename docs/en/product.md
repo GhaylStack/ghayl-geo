@@ -9,16 +9,34 @@ Open **Ghayl Geo** at `/geo` in the organization dashboard. This is a connected 
 3. Record **Needs repair** and a finding. Filter to that condition. With export permission, download the matching GeoJSON and verify a single Point with coordinates [58.4059, 23.5880]. Author IDs and notes are omitted from the export.
 4. Record **Good condition**. Return to **All** and verify the two dated inspections, newest first. The latest saved observation determines the condition. Author IDs come from the server.
 
-## Access and API
+## Choose the access layer first
 
-Under `Permissions.Geo.Workspace`, grant View to read GET `/api/v1/geo/workspace`. Add Manage for POST `/api/v1/geo/manage` to register assets, Inspect for POST `/api/v1/geo/update` to append inspections and Export for GET `/api/v1/geo/export?condition=repair`. Omit condition to export all. Other filters are good and unknown. Grant all four for the walkthrough. View exposes all tenant records, including locations and findings. Export controls the download endpoint only. Do not grant View where individual locations must remain hidden.
+The shared register is visible to every tenant user with Geo View. Choose a restricted unit before entering sensitive positions. Unit registers require current organization grants. Each named unit is an access layer. Category layers filter within it and confer no permissions. Put confidential categories in separate restricted units. Select the register first, then combine category, code or bilingual name and latest condition. Use the list for coincident points. Export uses the current server state, so refresh after another editor saves.
 
-Send the workspace revision with writes. A stale revision returns 409. Reload and reapply the change. Invalid points, duplicate codes or capacity violations return 422. The limits are 1,000 assets, 3,000 inspections and 4,000,000 serialized characters per tenant. Codes are unique ignoring case and surrounding spaces. No correction or deletion workflow is included.
+## API and checks
 
-## Deployment and verification
+Use the authenticated tenant dashboard. All routes under `/api/v1/geo` require `Permissions.Geo.Workspace.View`. For a restricted register send `?unit=<uuid>` on every data route. The server checks that the unit is active and verifies grants for View and the action. The Organizations AccessAll grant covers all units in the current tenant. Omission selects only the shared register.
 
-Back up each affected tenant database before running DbMigrator with schema privileges. Migration `20261213000100_InitialGeo` adds `geo."Workspaces"` with a tenant primary key, JSONB payload and revision. The API needs ordinary data access. No demo assets are seeded. A rollback drops the table. Stop writes, archive it and test restoring the backup separately before recovery.
+| Route | Additional grant | Behavior |
+| --- | --- | --- |
+| GET units, GET workspace | — | List visible units or load one register and revision |
+| POST manage | Manage | Send code, label, category, longitude and latitude |
+| POST import | Manage | Submit a GeoJSON FeatureCollection as `collection`. Each feature requires Point geometry, numeric [longitude, latitude] and properties code, label and category |
+| POST relocate | Manage | Supply id, longitude, latitude and reason. Confirm axes in the dashboard. Changes preserve both positions, author and UTC time |
+| POST update | Inspect | Supply id, condition good or repair, note and a unique requestId UUID. Reuse that UUID only for the identical retry |
+| GET export | Export | Combine `condition=good|repair|unknown`, exact `category` and `q` for name or code. Omit empty filters |
 
-Run `dotnet test src/Tests/Geo.Tests/Geo.Tests.csproj -c Release` for domain and SQLite isolation tests. Verify PostgreSQL persistence after restart, permission denial, tenant switching, concurrent edits, disconnected saves, Arabic and English, narrow screens and both themes on a test deployment.
+Every POST includes revision. A 409 calls for review and reload. A 422 can indicate an out-of-bounds point, duplicate code, invalid finding or capacity limit. The import preview accepts UTF-8 up to 2 MB. A failing feature returns one-based invalidRow and cancels the entire batch. Preserve leading zeros in codes by using strings. Trimmed codes are unique ignoring case.
 
-The grid is schematic. Avoid distance or area measurements. There is no imagery, bulk import, offline edit queue, GPS tracking, telemetry or digital twin. Review attribution, caching and redistribution rights before adding any basemap. Public OSM raster tiles prohibit offline prefetching.
+## Photos and device location
+
+With Inspect and Files.Upload, select one private JPEG or PNG up to 5 MiB. Files reserves, uploads and finalizes the object for GeoAsset and the selected asset UUID. The inspection stores its file UUID as attachment. A fresh download request checks live access. An issued signed URL remains usable until its configured expiry. Retry a failed inspection before uploading again. Independently monitor orphaned uploads. The location button requests one device fix, shows time and accuracy and never changes an asset automatically.
+
+## Disconnected visits
+
+1. With Inspect and Export, filter to 1–250 points. Check size and layer. Use a dedicated device and a unique passphrase of at least 12 characters. Save the area over HTTPS or localhost, then open the field page before leaving coverage.
+2. Reopen `/geo-field/index.html` on the same origin. Unlock and choose a point. Queue up to 100 findings. The local WGS84 grid uses the selected records only. Pending findings remain on this browser. The field page locks after 15 minutes or on expiry.
+3. Reconnect within 24 hours. Return to the original register and use Review and sync. Check current records before confirming a revision change. If a position changed, compare both positions and reconcile manually. Never erase the only copy of an unsynced visit.
+4. After confirmation erase the area. Sign-out, tenant changes and impersonation transitions remove the encrypted copy. Remote revocation cannot recall a disconnected copy. A denied sync clears it. Expiry prevents unlock, with cleanup on the next valid unlock attempt. No passphrase recovery is available.
+
+See [limitations](known-limitations.md), [deployment](deployment.md) and [tests](testing.md).

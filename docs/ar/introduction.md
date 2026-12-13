@@ -10,7 +10,7 @@
 
 ## المستخدمون والصلاحيات
 
-تشترك المؤسسة المستأجرة في مساحة عمل واحدة. امنح الصلاحيات لمن يحق له الاطلاع على كامل سجلاتها فقط.
+يقرأ كل حامل لصلاحية العرض السجل المشترك داخل المستأجر. اختر وحدة مقيّدة قبل إدخال مواقع حساسة. تتطلب سجلات الوحدات منحًا تنظيمية سارية.
 
 `Permissions.Geo.Workspace.View` · `Permissions.Geo.Workspace.Manage` · `Permissions.Geo.Workspace.Inspect` · `Permissions.Geo.Workspace.Export`
 

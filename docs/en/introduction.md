@@ -10,7 +10,7 @@ Follow the [user guide](product.md) with synthetic data. Read the [current limit
 
 ## Who can use it
 
-The workspace is shared across the tenant. Grant these permissions only to people who may see all its records.
+The shared register is visible to every tenant user with Geo View. Choose a restricted unit before entering sensitive positions. Unit registers require current organization grants.
 
 `Permissions.Geo.Workspace.View` · `Permissions.Geo.Workspace.Manage` · `Permissions.Geo.Workspace.Inspect` · `Permissions.Geo.Workspace.Export`
 

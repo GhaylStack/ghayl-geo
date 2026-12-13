@@ -26,3 +26,11 @@ The final two commands run inside the dashboard directory. The Playwright suite 
 3. Reload after server restart. Check Arabic RTL and English, light and dark themes, narrow screens and keyboard focus.
 
 For evidence record the commit, run URL, test output and any skipped checks. This guide specifies commands and expected behavior. Verify outcomes in [GitHub Actions](https://github.com/GhaylStack/ghayl-geo/actions).
+
+## Browser with PostgreSQL
+
+After building the dashboard and installing Chromium, return to the repository root. The test serves the production bundle on loopback and forwards real requests to the ASP.NET test host. It verifies two offline reloads, double synchronization, local encryption and a changed position. Use a disposable test environment.
+
+```sh
+GEO_DASHBOARD_DIST="$PWD/clients/dashboard/dist" dotnet test src/Tests/Integration.Tests -c Release --filter FullyQualifiedName~GeoBrowserTests
+```

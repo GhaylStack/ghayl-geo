@@ -1,7 +1,7 @@
 # Ghayl Geo scope
 
-The schematic grid supports points only. No offline queue, public basemap or live telemetry. Each tenant has room for up to 1,000 points and 3,000 inspections.
+Each register supports 1,000 points, 3,000 inspections and 1,000 location corrections within four million serialized characters. The encrypted field page queues observations for a filtered subset. No public basemap or live telemetry is enabled.
 
-تعرض الشبكة التخطيطية النقاط فقط. لا يوجد حفظ دون اتصال أو خريطة عامة أو قياسات حية. الحد لكل مستأجر 1000 نقطة و3000 فحص.
+يسع السجل ١٠٠٠ نقطة و٣٠٠٠ فحص و١٠٠٠ تصحيح للموقع ضمن أربعة ملايين محرف. تحفظ صفحة الميدان المشفّرة الملاحظات لمجموعة مصفّاة. لا توجد خريطة أساس عامة أو قياسات حية.
 
 [Current limits](docs/en/known-limitations.md) · [القيود المعروفة](docs/ar/known-limitations.md) · [Verification](docs/TEST-EVIDENCE.md)

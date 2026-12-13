@@ -14,10 +14,10 @@ Use the second write endpoint for operational updates. `POST /api/v1/geo/update`
 
 `Permissions.Geo.Workspace.View` · `Permissions.Geo.Workspace.Manage` · `Permissions.Geo.Workspace.Inspect` · `Permissions.Geo.Workspace.Export`
 
-The workspace is shared across the tenant. Grant these permissions only to people who may see all its records.
+The shared register is visible to every tenant user with Geo View. Choose a restricted unit before entering sensitive positions. Unit registers require current organization grants.
 
-One JSONB row per tenant holds a bounded workspace. The revision protects the entire row. Reload on HTTP 409 before reapplying an edit, even if the other writer changed a different record.
+Each tenant and unit pair has one JSONB register. The zero UUID denotes the legacy shared register. The revision protects the entire row. Reload on HTTP 409 before reapplying an edit, even if the other writer changed a different record.
 
 The API and DbMigrator share module registration. Apply migrations through DbMigrator. Use Contracts for cross-module references.
 
-[GitHub](https://github.com/GhaylStack/ghayl-geo/tree/main/src/Modules/Geo) · [Development](development.md)
+[GitHub](https://github.com/GhaylStack/ghayl-geo/tree/codex/geo-release/src/Modules/Geo) · [Development](development.md)

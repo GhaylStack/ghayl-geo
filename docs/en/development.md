@@ -19,7 +19,7 @@ npm run lint --prefix clients/dashboard
 ## Make a change
 
 1. Start with a failing example in `src/Tests/Geo.Tests`.
-2. Keep tenant access and validation in the server module `Modules.Geo`. One JSONB row per tenant holds a bounded workspace. The revision protects the entire row. Reload on HTTP 409 before reapplying an edit, even if the other writer changed a different record.
+2. Keep tenant access and validation in the server module `Modules.Geo`. Each tenant and unit pair has one JSONB register. The zero UUID denotes the legacy shared register. The revision protects the entire row. Reload on HTTP 409 before reapplying an edit, even if the other writer changed a different record.
 3. Update the page, en-US and ar-OM strings together. Check keyboard navigation at phone width. `clients/dashboard/src/pages/geo/page.tsx`
 4. Register A-01 in Muscat at longitude 58.4059 and latitude 23.5880. Record a repair need and check the exported coordinate order.
 

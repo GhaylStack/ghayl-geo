@@ -8,7 +8,7 @@ Register A-01 in Muscat at longitude 58.4059 and latitude 23.5880. Record a repa
 
 ## P1 · Next experiment
 
-Test offline edits with deduplication, conflicting coordinates and licensed tile sources.
+Complete device tests for lost connectivity, revocation and stale positions. Keep third-party tiles disabled until provider review.
 
 ## P2 · Further evaluation
 

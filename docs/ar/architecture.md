@@ -14,10 +14,10 @@
 
 `Permissions.Geo.Workspace.View` · `Permissions.Geo.Workspace.Manage` · `Permissions.Geo.Workspace.Inspect` · `Permissions.Geo.Workspace.Export`
 
-تشترك المؤسسة المستأجرة في مساحة عمل واحدة. امنح الصلاحيات لمن يحق له الاطلاع على كامل سجلاتها فقط.
+يقرأ كل حامل لصلاحية العرض السجل المشترك داخل المستأجر. اختر وحدة مقيّدة قبل إدخال مواقع حساسة. تتطلب سجلات الوحدات منحًا تنظيمية سارية.
 
-يحفظ صف JSONB واحد بيانات كل مستأجر بسعة محدودة. يحمي رقم المراجعة الصف كله. عند الخطأ 409 أعد التحميل قبل التعديل حتى لو غيّر المستخدم الآخر سجلًا مختلفًا.
+يحفظ صف JSONB واحد بيانات كل وحدة داخل المستأجر. يمثّل المعرّف الصفري السجل المشترك القديم. يحمي رقم المراجعة الصف كله. عند الخطأ 409 أعد التحميل قبل التعديل حتى لو غيّر المستخدم الآخر سجلًا مختلفًا.
 
 يشترك الخادم وDbMigrator في تسجيل الوحدات. نفّذ الترحيلات عبر DbMigrator واستخدم مشاريع العقود للمراجع بين الوحدات.
 
-[GitHub](https://github.com/GhaylStack/ghayl-geo/tree/main/src/Modules/Geo) · [التطوير](development.md)
+[GitHub](https://github.com/GhaylStack/ghayl-geo/tree/codex/geo-release/src/Modules/Geo) · [التطوير](development.md)

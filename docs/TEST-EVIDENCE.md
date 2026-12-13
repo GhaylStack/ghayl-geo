@@ -32,3 +32,68 @@ cd clients/dashboard
 npx --no-install playwright install chromium
 npm run test:e2e -- --project=chromium tests/geo/workspace.spec.ts
 ```
+
+## 2026-12-13 · Linux x64 · private candidate
+
+Application tree [bee7edf](https://github.com/GhaylStack/ghayl-geo/commit/bee7edfdb05b7bc215e62acaaea60f617c1eb213) · Git tree `88c5b30cc182067c32aa9ac4e83ad4e3c5a35e60`. The local code commit and the GitHub connector commit have identical trees. Documentation changes follow that commit. Results apply to the identified code and fixtures only.
+
+اجتاز المصدر المحدد ٢٩٣ اختبار ‎.NET، منها ١٤٧ حالة تكامل، دون فشل أو تخطٍّ في المجموعات المحددة. اجتاز Chromium أيضًا حالتين بواجهات خلفية محاكية. لا تشمل هذه الأعداد جميع اختبارات المنصة أو بدء Aspire بالكامل على Windows وLinux.
+
+| Check | Observed result |
+| --- | --- |
+| Preparation | Verified pinned starter HEAD and packed 1.1.0. Bootstrap copied 2,995 files without overwriting overlays. Integration rerun produced no changes. InitialGeo already existed, no generation plan. EF generated ScopeGeoByUnit separately. |
+| SDK / Node | 11.0.101 and 26.14.0. Release solution build succeeded with 0 warnings and 0 errors. EF tooling 11.0.0 warned about runtime 11.0.1. No pending Geo model changes. |
+| .NET tests | 11 Geo including SQLite isolation and limits, 64 architecture, 71 auditing, 147 integration. Total 293 passed, 0 failed, 0 skipped. TRX selection validated by check-product.py. Test platform emitted a temporary artifacts directory fallback message. |
+| Integration breakdown | 72 Files, 49 Auditing, 18 Sessions, 5 Organizations and 3 Geo. Disposable postgres:18.7-alpine and rustfs/rustfs:1.0.7. Tested two tenants, live grant and revocation, read-only denial, atomic duplicate rollback, stale writes, unchanged retry IDs, filtered export, image header rejection and exact downloaded bytes. |
+| Browser with API | One of the three Geo tests serves dashboard dist on loopback. Playwright forwards actual HTTP requests and bearer headers to ASP.NET TestServer. Realtime negotiation is excluded. Two disconnected page reloads, two encrypted queued observations, two sync attempts, exactly two persisted records. A third visit stopped on relocation. No external HTTP host during the field scenario. Browser process restart and physical GPS remain open. |
+| Route browser | Two additional Playwright tests with mocked HTTP passed in Chromium 159.0.8154.6. Inspected phone screenshots at 390 × 844, Arabic dark and English light. Verified eastward orientation, keyboard selection, filtering, no horizontal overflow and viewer controls. |
+| Web | npm ci and builds succeeded on both clients. ESLint returned 0 errors, 12 dashboard warnings and 8 admin warnings. Root docs install and render produced 18 articles and 22 HTML files. Verified 490 local href/src references. |
+| Dependencies | npm audit returned 0 reported vulnerabilities in each of root, admin, dashboard. NuGet listed 65 projects with no reported vulnerable packages including transitive dependencies. Reports reflect the configured feeds on this date. |
+| Capacity sample | One Release in-memory run created 1,000 assets and 3,000 inspections in 148 ms, serialized 1,000 exported features in 5 ms and rejected overflow. No network or database latency is included. |
+| Clean checkout | A fresh remote clone at db7c1df restored and built with the pinned tools. 11 Geo, 64 architecture and 93 focused integration cases passed before the separate audit masking change. These counts overlap the final suite. |
+| Recovery | DbMigrator apply --seed, apply and list-pending all exited 0. Catalog reported 0 pending. The tenant table had four columns. Separate EF SQL rehearsal created both migrations, inserted a synthetic point at [58.4059,23.588], dumped, restarted PostgreSQL and restored into a new database. Row hashes matched. Down to InitialGeo and back preserved the shared point. No production data or object-store restore was used. |
+
+### Reproduction
+
+Use disposable databases and isolated test credentials. The following commands run from the repository root with the pinned tools installed.
+
+```sh
+python3 scripts/bootstrap-foundation.py ../starter
+python3 scripts/integrate-product.py
+python3 scripts/validate-repository.py
+python3 scripts/prepare-migrations.py
+python3 .github/scripts/check-product.py
+npm ci --ignore-scripts --no-audit --no-fund
+node scripts/build-docs.mjs
+npm audit --json
+for app in dashboard admin; do
+  npm ci --prefix clients/$app
+  npm run build --prefix clients/$app
+  npm run lint --prefix clients/$app
+  npm audit --prefix clients/$app --json
+done
+(cd clients/dashboard && npx --no-install playwright install chromium && npm run test:e2e -- --project=chromium tests/geo/workspace.spec.ts)
+export GEO_DASHBOARD_DIST="$PWD/clients/dashboard/dist"
+dotnet restore src/GhaylGeo.slnx
+dotnet build src/GhaylGeo.slnx -c Release --no-restore -warnaserror
+dotnet package list --project src/GhaylGeo.slnx --vulnerable --include-transitive --no-restore
+dotnet tool restore
+export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development
+dotnet ef migrations has-pending-model-changes --project src/Host/GhaylGeo.Migrations.PostgreSQL --startup-project src/Host/GhaylGeo.Api --context GeoDbContext --configuration Release --no-build
+for t in Architecture.Tests Geo.Tests Auditing.Tests Integration.Tests; do
+  args=()
+  if [[ "$t" = Integration.Tests ]]; then
+    args+=(--filter 'FullyQualifiedName~GeoWorkspaceHttpTests|FullyQualifiedName~GeoBrowserTests|FullyQualifiedName~Tests.Files.|FullyQualifiedName~Tests.Sessions.|FullyQualifiedName~Tests.Auditing.|FullyQualifiedName~Tests.Organizations.')
+  fi
+  dotnet test src/Tests/$t -c Release --no-build "${args[@]}" --logger "trx;LogFileName=$t.trx" --results-directory "$PWD/TestResults"
+done
+python3 .github/scripts/check-product.py --results
+```
+
+For the schema rehearsal use `dotnet ef migrations script` with the same project, host and context, then `psql -v ON_ERROR_STOP=1`, `pg_dump -Fc`, `docker restart`, `pg_restore --exit-on-error` and `diff` of the two `md5(row_to_json(w)::text)` results. See [operations](en/deployment.md) and [دليل التشغيل](ar/deployment.md).
+
+### Unverified gates
+
+The clean Linux launcher reached Aspire and a healthy Mailpit, then failed to build serviced dependency images. Direct Docker retries returned connection refused from proxy.golang.org for gosu and TLS errors fetching Alpine indexes for Valkey and RustFS. No TLS or package checks were disabled. The integration fixtures use upstream disposable images. Windows was unavailable in this environment. [Prepare](https://github.com/GhaylStack/ghayl-geo/actions/runs/49101497874) and [Product CI](https://github.com/GhaylStack/ghayl-geo/actions/runs/49101497892) failed on the original foundation commit. The coordinator reported account billing limits. No hosted pass is claimed for the draft.
+
+تعذّر تشغيل كامل الحزمة بسبب اتصال بناء الصور بمستودعات Go وAlpine. لم تتوفر بيئة Windows. لم تُخفّف فحوص الحزم أو الشهادات. راجع [بوابات الإصدار](../RELEASE-CHECKLIST.md) قبل أي اعتماد.

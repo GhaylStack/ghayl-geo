@@ -7,7 +7,7 @@ Run the local stack and open the organization dashboard with a test tenant.
 .NET SDK 11.0.101 · Node.js 26.14.0 · Docker (Linux) · Git
 
 ```sh
-git clone https://github.com/GhaylStack/ghayl-geo.git
+git clone -b codex/geo-release https://github.com/GhaylStack/ghayl-geo.git
 cd ghayl-geo
 dotnet --version
 node --version
@@ -32,7 +32,7 @@ Open the Aspire dashboard URL printed in the terminal. Wait for DbMigrator to co
 
 ## Check access
 
-The workspace is shared across the tenant. Grant these permissions only to people who may see all its records.
+The shared register is visible to every tenant user with Geo View. Choose a restricted unit before entering sensitive positions. Unit registers require current organization grants.
 
 `Permissions.Geo.Workspace.View` · `Permissions.Geo.Workspace.Manage` · `Permissions.Geo.Workspace.Inspect` · `Permissions.Geo.Workspace.Export`
 

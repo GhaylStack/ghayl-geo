@@ -26,3 +26,11 @@ npm run test:e2e -- --project=chromium tests/geo/workspace.spec.ts
 3. أعد التحميل بعد إعادة تشغيل الخادم. اختبر اتجاه العربية والإنجليزية والمظهرين وعرض الهاتف ومؤشر التركيز بلوحة المفاتيح.
 
 وثّق معرّف النسخة ورابط التشغيل والنتائج والفحوص المتجاوزة. يعرض الدليل أوامر الاختبار والسلوك المتوقع. تحقّق من النتائج في [GitHub Actions](https://github.com/GhaylStack/ghayl-geo/actions).
+
+## المتصفح مع PostgreSQL
+
+بعد بناء اللوحة وتثبيت Chromium عد إلى جذر المستودع. يقدّم الاختبار ملفات الإنتاج محليًا ويمرّر الطلبات إلى مضيف ASP.NET الاختباري. يفحص إعادة التحميل دون اتصال مرتين وتكرار المزامنة والتشفير المحلي وتغيّر الموقع. استخدم بيئة مؤقتة.
+
+```sh
+GEO_DASHBOARD_DIST="$PWD/clients/dashboard/dist" dotnet test src/Tests/Integration.Tests -c Release --filter FullyQualifiedName~GeoBrowserTests
+```

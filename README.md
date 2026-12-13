@@ -14,7 +14,7 @@ Use the prepared checkout with the generated solution and migration. Install .NE
 - Bash · `bash run-local.sh`
 - Dashboard default · `http://localhost:5174/geo` · Check the assigned port in Aspire.
 
-The workspace is shared across the tenant. Grant these permissions only to people who may see all its records.
+The shared register is visible to every tenant user with Geo View. Choose a restricted unit before entering sensitive positions. Unit registers require current organization grants.
 
 `Permissions.Geo.Workspace.View` · `Permissions.Geo.Workspace.Manage` · `Permissions.Geo.Workspace.Inspect` · `Permissions.Geo.Workspace.Export`
 
@@ -22,7 +22,7 @@ The workspace is shared across the tenant. Grant these permissions only to peopl
 
 Register A-01 in Muscat at longitude 58.4059 and latitude 23.5880. Record a repair need and check the exported coordinate order.
 
-The schematic grid supports points only. No offline queue, public basemap or live telemetry. Each tenant has room for up to 1,000 points and 3,000 inspections.
+Each register supports 1,000 points, 3,000 inspections and 1,000 location corrections within four million serialized characters. The encrypted field page queues observations for a filtered subset. No public basemap or live telemetry is enabled.
 
 ## Handbook
 
