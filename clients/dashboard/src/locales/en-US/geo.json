@@ -42,6 +42,7 @@
   "attach": "Private JPG or PNG · remove EXIF and other metadata · up to 5 MiB, 16 MP",
   "download": "Download photo",
   "gps": "Show my location once",
+  "gpsStale": "Location reading is stale or has an invalid timestamp. Request another reading.",
   "gpsError": "Location unavailable. Check device permission.",
   "field": "Offline fieldwork",
   "ready": "Area ready. Open the field page before disconnecting.",

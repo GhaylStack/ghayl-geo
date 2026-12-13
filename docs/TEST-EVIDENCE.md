@@ -97,3 +97,15 @@ For the schema rehearsal use `dotnet ef migrations script` with the same project
 The clean Linux launcher reached Aspire and a healthy Mailpit, then failed to build serviced dependency images. Direct Docker retries returned connection refused from proxy.golang.org for gosu and TLS errors fetching Alpine indexes for Valkey and RustFS. No TLS or package checks were disabled. The integration fixtures use upstream disposable images. Windows was unavailable in this environment. [Prepare](https://github.com/GhaylStack/ghayl-geo/actions/runs/49101497874) and [Product CI](https://github.com/GhaylStack/ghayl-geo/actions/runs/49101497892) failed on the original foundation commit. The coordinator reported account billing limits. No hosted pass is claimed for the draft.
 
 تعذّر تشغيل كامل الحزمة بسبب اتصال بناء الصور بمستودعات Go وAlpine. لم تتوفر بيئة Windows. لم تُخفّف فحوص الحزم أو الشهادات. راجع [بوابات الإصدار](../RELEASE-CHECKLIST.md) قبل أي اعتماد.
+
+## Windows follow-up · 2026-12-13
+
+Without a PYTHONUTF8 override, `python scripts/validate-repository.py`, `python .github/scripts/check-product.py` and `git diff --check` passed on the implementation changes.
+
+After the [second QA cycle](https://github.com/GhaylStack/ghayl-geo/blob/9b40be4/docs/QA-CYCLE-2.md) at `9b40be4`, field sync checks the encrypted copy, session and fixed expiry again after review and before each send. A storage event resets stale review prompts. GPS readings older than 60 seconds or with future or invalid times get a bilingual retry message. Both Python gates now read text as UTF-8 explicitly.
+
+Windows, Node 26.13.1, `node --test --test-timeout=20000 scripts/geo-vault.test.mjs` passed 4/4, zero skips. The first run stalled after expiry with synchronous lock callbacks. Async callbacks fixed the rerun. Tests use Web Crypto, Web Locks and simulated local storage for stale writers, deadline and extension, sign-out and quota retry. The pinned runtime is 26.14.0.
+
+تُراجع صلاحية المنطقة والجلسة قبل إرسال كل فحص. اجتازت اختبارات التخزين الأربع محليًا، ويبقى التحقق على جهاز ميداني.
+
+Recheck tests/geo/workspace.spec.ts, GeoBrowserTests and the field page on the pinned runtime. Verify stale GPS and permission denial on physical devices, suspended tabs and service worker upgrade with a pending visit.

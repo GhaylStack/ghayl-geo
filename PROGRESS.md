@@ -32,3 +32,11 @@ bash run-local.sh
 - `db7c1df` and `bee7edf` exclude audit runtime files, suppress sensitive HTTP body previews and mask the JSON payload while retaining change metadata.
 
 The requested model and effort are recorded in product.json. Active session settings were unavailable for independent verification.
+
+## Windows follow-up · 2026-12-13
+
+After the [second QA cycle](https://github.com/GhaylStack/ghayl-geo/blob/9b40be4/docs/QA-CYCLE-2.md) at `9b40be4`, field sync checks the encrypted copy, session and fixed expiry again after review and before each send. A storage event resets stale review prompts. GPS readings older than 60 seconds or with future or invalid times get a bilingual retry message. Both Python gates now read text as UTF-8 explicitly.
+
+Windows, Node 26.13.1, `node --test --test-timeout=20000 scripts/geo-vault.test.mjs` passed 4/4, zero skips. The first run stalled after expiry with synchronous lock callbacks. Async callbacks fixed the rerun. Tests use Web Crypto, Web Locks and simulated local storage for stale writers, deadline and extension, sign-out and quota retry. The pinned runtime is 26.14.0.
+
+تُراجع صلاحية المنطقة والجلسة قبل إرسال كل فحص. اجتازت اختبارات التخزين الأربع محليًا، ويبقى التحقق على جهاز ميداني.

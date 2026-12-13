@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ type Pack = {
   scope: string; created: number; expires: number; revision: number;
   assets: Point[]; pending: Visit[];
 };
-type Vault = { data: Pack; save: (next: Pack) => Promise<void> };
+type Vault = { check: () => void; data: Pack; save: (next: Pack) => Promise<void> };
 type Props = {
   subject: string[]; assets: Point[]; revision: number; filters: Parameters<typeof fetchExport>[0];
   refresh: (result: ResponseData) => void;
@@ -29,6 +29,16 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
   const [status, setStatus] = useState("");
   const [exists, setExists] = useState(() => !!localStorage.getItem(slot));
   const [review, setReview] = useState<number>();
+  useEffect(() => {
+    function changed(event: StorageEvent) {
+      if (event.key && event.key !== slot) return;
+      setReview(undefined);
+      setStatus("");
+      setExists(!!localStorage.getItem(slot));
+    }
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
   const scope = JSON.stringify([...subject, filters.unit]);
   const points = assets.map(project);
   const size = new Blob([JSON.stringify(points)]).size;
@@ -74,6 +84,7 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
       if (pack.scope !== scope || pack.pending.length > 100) throw new Error();
       const current = await readWorkspace(filters.unit);
       checkSession();
+      vault.check();
       refresh(current);
       // A retry after a lost response may already be committed. The server verifies its full payload.
       const changed = pack.pending.some(edit => {
@@ -90,6 +101,7 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
       let version = current.revision;
       while (pack.pending.length) {
         checkSession();
+        vault.check();
         const edit = pack.pending[0];
         if (edit.route !== "update" || !edit.requestId || edit.attachment) throw new Error();
         const result = await saveWorkspace({ unit: filters.unit, revision: version, edit });
@@ -103,7 +115,7 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
       setStatus(t("synced"));
       form.reset();
     } catch (error) {
-      if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
+      if (session === tokenStore.getAccessToken() && error instanceof ApiRequestError && [401, 403].includes(error.status)) {
         localStorage.removeItem(slot);
         setExists(false);
       }

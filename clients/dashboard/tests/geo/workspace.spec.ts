@@ -30,12 +30,28 @@ for (const locale of ["ar-OM", "en-US"]) {
       if (path.endsWith("/geo/units")) return route.fulfill({ json: [] });
       return route.fallback();
     });
+    await page.addInitScript(() => {
+      let first = true;
+      Object.defineProperty(navigator, "geolocation", { value: {
+        getCurrentPosition(success: PositionCallback, denied: PositionErrorCallback) {
+          if (first) {
+            first = false;
+            success({ timestamp: Date.now() - 120000, coords: { longitude: 58, latitude: 23, accuracy: 5 } } as GeolocationPosition);
+          } else denied({ code: 1 } as GeolocationPositionError);
+        },
+      } });
+    });
     await page.goto("/geo");
     await expect(page.getByRole("heading", { level: 1, name: locale === "ar-OM" ? "الأصول الميدانية" : "Field assets" })).toBeVisible();
     const west = page.getByRole("button", { name: "W01 · West", exact: true });
     const east = page.getByRole("button", { name: "E02 · East", exact: true });
     await expect(east).toBeVisible();
     expect((await east.boundingBox())!.x).toBeGreaterThan((await west.boundingBox())!.x);
+    const gps = page.getByRole("button", { name: locale === "ar-OM" ? "عرض موقعي مرة واحدة" : "Show my location once" });
+    await gps.click();
+    await expect(page.getByText(locale === "ar-OM" ? /قراءة الموقع قديمة/ : /reading is stale/)).toBeVisible();
+    await gps.click();
+    await expect(page.getByText(locale === "ar-OM" ? /تعذر تحديد الموقع/ : /Location unavailable/)).toBeVisible();
     await east.focus();
     await page.keyboard.press("Enter");
     await expect(east).toHaveAttribute("aria-pressed", "true");

@@ -54,6 +54,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   });
   const [category, setCategory] = useState("");
   const [q, setQuery] = useState("");
+  const [locating, setLocating] = useState(false);
   const [location, setLocation] = useState("");
   const [fileError, setFileError] = useState(false);
   const [reading, setReading] = useState(false);
@@ -172,13 +173,21 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
         <option value="">{t("all")}</option>
         {Array.from(new Set(data.assets.map(item => item.category))).sort().map(name => <option key={name}>{name}</option>)}
       </select></label>
-      <Button variant="outline" onClick={() => {
+      <Button variant="outline" disabled={locating} onClick={() => {
         if (!navigator.geolocation) return setLocation(t("gpsError"));
+        setLocating(true);
         setLocation(t("loading"));
-        navigator.geolocation.getCurrentPosition(({ coords, timestamp }) =>
+        const unavailable = () => {
+          setLocating(false);
+          setLocation(t("gpsError"));
+        };
+        navigator.geolocation.getCurrentPosition(({ coords, timestamp }) => {
+          setLocating(false);
+          const age = Date.now() - timestamp;
+          if (!Number.isFinite(age) || age < 0 || age > 60000) return setLocation(t("gpsStale"));
           setLocation([coords.longitude.toFixed(6), coords.latitude.toFixed(6), "±" + Math.ceil(coords.accuracy) + " m",
-            new Date(timestamp).toLocaleString(i18n.language)].join(" · ")),
-          () => setLocation(t("gpsError")), { timeout: 10000, maximumAge: 0 });
+            new Date(timestamp).toLocaleString(i18n.language)].join(" · "));
+        }, unavailable, { timeout: 10000, maximumAge: 0 });
       }}>{t("gps")}</Button>
     </div>
     <p role="status"><bdi>{location}</bdi></p>
