@@ -1,0 +1,9 @@
+@font-face{font-family:Tajawal;src:url(/fonts/tajawal-arabic-400.woff2);unicode-range:U+0600-06FF,U+0750-077F}
+@font-face{font-family:Tajawal;src:url(/fonts/tajawal-latin-400.woff2);unicode-range:U+0000-00FF}
+:root{color-scheme:light dark;font:1.1rem/1.6 Tajawal,sans-serif;--accent:light-dark(#066458,#80decc)}
+main{max-width:34rem;margin:auto;padding:1rem;overflow-wrap:anywhere}
+h1,a,output{color:var(--accent)}
+form{display:grid;gap:1rem;padding:1rem;border:1px solid #888;border-radius:1rem}
+input,button,textarea,select{font:inherit;width:100%;padding:.6rem;border-radius:.6rem;box-sizing:border-box;border:1px solid #888}
+label{min-width:0}button{background:var(--accent);color:Canvas;cursor:pointer}a{display:block;margin-block:1rem}
+[hidden]{display:none}

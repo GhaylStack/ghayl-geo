@@ -66,11 +66,13 @@ export const tokenStore = {
   },
 
   setTenant(tenant: string) {
+    if (readTokenValue(TENANT_KEY) !== tenant) localStorage.removeItem("GhaylGeo.dashboard.field.v1");
     localStorage.setItem(TENANT_KEY, tenant);
     emit();
   },
 
   clear() {
+    localStorage.removeItem("GhaylGeo.dashboard.field.v1");
     localStorage.removeItem(ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);
     localStorage.removeItem(PERMS_KEY);
@@ -90,6 +92,7 @@ export const tokenStore = {
    * skip silently (impersonation sessions are intentionally short-lived).
    */
   beginImpersonation(impersonationAccessToken: string, impersonatedTenant: string | null) {
+    localStorage.removeItem("GhaylGeo.dashboard.field.v1");
     const access = localStorage.getItem(ACCESS_KEY);
     const refresh = localStorage.getItem(REFRESH_KEY);
     const tenant = localStorage.getItem(TENANT_KEY);
@@ -111,6 +114,7 @@ export const tokenStore = {
    * Impersonation endpoint, and clear the stash. Use this on End success.
    */
   endImpersonationWithFreshTokens(accessToken: string, refreshToken: string) {
+    localStorage.removeItem("GhaylGeo.dashboard.field.v1");
     const stashTenant = localStorage.getItem(STASH_TENANT_KEY);
     localStorage.setItem(ACCESS_KEY, accessToken);
     localStorage.setItem(REFRESH_KEY, refreshToken);
@@ -129,6 +133,7 @@ export const tokenStore = {
    * case auto-refresh with the stashed refresh token kicks in).
    */
   restoreStashedActor(): boolean {
+    localStorage.removeItem("GhaylGeo.dashboard.field.v1");
     const access = localStorage.getItem(STASH_ACCESS_KEY);
     const refresh = localStorage.getItem(STASH_REFRESH_KEY);
     const tenant = localStorage.getItem(STASH_TENANT_KEY);

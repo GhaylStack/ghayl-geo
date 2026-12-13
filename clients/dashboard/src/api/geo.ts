@@ -26,13 +26,17 @@ export function saveWorkspace({ unit, revision, edit }: { unit: string; revision
 }
 
 type Filters = { condition: Condition | "all"; unit: string; category: string; q: string };
-export async function exportAssets({ condition, unit, category, q }: Filters) {
+export async function fetchExport({ condition, unit, category, q }: Filters) {
   const params = new URLSearchParams(scope(unit));
   if (condition !== "all") params.set("condition", condition);
   if (category) params.set("category", category);
   if (q.trim()) params.set("q", q.trim());
   const filter = "?" + params.toString();
-  const blob = await apiFetch<Blob>(base + "/export" + filter, { responseType: "blob" });
+  return apiFetch<Blob>(base + "/export" + filter, { responseType: "blob" });
+}
+
+export async function exportAssets(filters: Filters) {
+  const blob = await fetchExport(filters);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "assets.geojson";

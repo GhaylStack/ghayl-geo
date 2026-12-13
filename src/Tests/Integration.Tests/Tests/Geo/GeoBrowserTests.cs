@@ -1,0 +1,98 @@
+using Integration.Tests.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Playwright;
+using System.Text.Json;
+
+namespace Integration.Tests.Tests.Geo;
+
+[Collection(GhaylCollectionDefinition.Name)]
+public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
+{
+    public static bool HasDashboard => Directory.Exists(Environment.GetEnvironmentVariable("GEO_DASHBOARD_DIST"));
+
+    [Fact(SkipUnless = nameof(HasDashboard), Skip = "Build dashboard and set GEO_DASHBOARD_DIST to its absolute dist directory.")]
+    public async Task Offline_restart_and_double_sync_against_real_http()
+    {
+        var auth = new AuthHelper(factory);
+        using var admin = await auth.CreateRootAdminClientAsync();
+        var token = await auth.GetRootAdminTokenAsync();
+        const string prefix = "/api/v1/geo";
+        var initial = await admin.GetFromJsonAsync<JsonElement>(prefix + "/workspace");
+        var code = Guid.NewGuid().ToString("N")[..10];
+        var create = await admin.PostAsJsonAsync(prefix + "/manage", new {
+            revision = initial.GetProperty("revision").GetInt64(), code, label = "مرفق", category = "Facilities",
+            longitude = 58.4059, latitude = 23.588
+        });
+        create.EnsureSuccessStatusCode();
+        var dist = Environment.GetEnvironmentVariable("GEO_DASHBOARD_DIST")!;
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var app = builder.Build();
+        using var provider = new PhysicalFileProvider(dist);
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
+        app.MapGet("/geo", () => Microsoft.AspNetCore.Http.Results.File(Path.Combine(dist, "index.html"), "text/html"));
+        await app.StartAsync();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 390, Height = 844 } });
+        var origin = app.Urls.Single();
+        using var api = factory.CreateClient();
+        // Forward the browser's actual credentials and body to the in-process ASP.NET test server.
+        await page.RouteAsync(origin + "/api/v1/**", async route =>
+        {
+            var request = route.Request;
+            if (request.Url.Contains("/realtime/", StringComparison.Ordinal) || request.Url.Contains("/sse/", StringComparison.Ordinal))
+            {
+                await route.AbortAsync();
+                return;
+            }
+            using var message = new HttpRequestMessage(new HttpMethod(request.Method), new Uri(request.Url).PathAndQuery);
+            foreach (var key in new[] { "authorization", "tenant" })
+                if (request.Headers.TryGetValue(key, out var value)) message.Headers.TryAddWithoutValidation(key, value);
+            if (request.PostData is string body) message.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+            using var response = await api.SendAsync(message);
+            await route.FulfillAsync(new() { Status = (int)response.StatusCode, Body = await response.Content.ReadAsStringAsync(),
+                ContentType = response.Content.Headers.ContentType?.MediaType ?? "application/json" });
+        });
+        await page.GotoAsync(origin + "/config.json");
+        await page.EvaluateAsync(@"value => {
+            localStorage.setItem('GhaylGeo.dashboard.accessToken',value);
+            localStorage.setItem('GhaylGeo.dashboard.tenant','root');
+            localStorage.setItem('GhaylGeo.dashboard.lng','en-US');
+        }", token.AccessToken);
+        await page.GotoAsync(origin + "/geo");
+        await page.Locator("main input[type=search]").Last.FillAsync(code);
+        await page.GetByText("Offline fieldwork", new() { Exact = true }).ClickAsync();
+        var pass = Guid.NewGuid().ToString("N");
+        await page.Locator("input[name=pass]").FillAsync(pass);
+        await page.GetByText("Save filtered area", new() { Exact = true }).ClickAsync();
+        await page.Locator("a[href='/geo-field/index.html']").ClickAsync();
+        await page.Locator("#unlock").WaitForAsync();
+        await page.Context.SetOfflineAsync(true);
+        foreach (string note in new[] { "زيارة أولى", "زيارة ثانية" })
+        {
+            await page.ReloadAsync();
+            await page.Locator("input").FillAsync(pass);
+            await page.Locator("#open").ClickAsync();
+            await page.Locator("textarea").FillAsync(note);
+            await page.Locator("#queue").ClickAsync();
+            await page.GetByText(note, new() { Exact = false }).WaitForAsync();
+        }
+        await page.Context.SetOfflineAsync(false);
+        await page.Locator("#sync").ClickAsync();
+        await page.GetByText("Offline fieldwork", new() { Exact = true }).ClickAsync();
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            await page.Locator("input[name=pass]").FillAsync(pass);
+            await page.GetByText("Review and sync", new() { Exact = true }).ClickAsync();
+            await page.GetByText("All queued visits synced.", new() { Exact = true }).WaitForAsync();
+            await Assertions.Expect(page.Locator("input[name=pass]")).ToHaveValueAsync("");
+        }
+        var state = await admin.GetFromJsonAsync<JsonElement>(prefix + "/workspace");
+        var data = state.GetProperty("data");
+        var asset = data.GetProperty("assets").EnumerateArray().Single(a => a.GetProperty("code").GetString() == code);
+        data.GetProperty("inspections").EnumerateArray().Count(i => i.GetProperty("assetId").GetGuid() == asset.GetProperty("id").GetGuid()).ShouldBe(2);
+    }
+}

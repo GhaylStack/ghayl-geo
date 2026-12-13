@@ -42,5 +42,20 @@
   "attach": "Private JPG or PNG · up to 5 MiB",
   "download": "Download photo",
   "gps": "Show my location once",
-  "gpsError": "Location unavailable. Check device permission."
+  "gpsError": "Location unavailable. Check device permission.",
+  "field": "Offline fieldwork",
+  "ready": "Area ready. Open the field page before disconnecting.",
+  "retention": "One encrypted selection per browser. Access expires after 24 hours. Sign-out erases unsynced visits. Sync in the original register.",
+  "bytes": "bytes before encryption",
+  "pass": "Passphrase · 12+ characters",
+  "prepare": "Save filtered area",
+  "openField": "Open offline field page",
+  "sync": "Review and sync",
+  "review": "Register changed. Review current records before confirming pending visits.",
+  "moved": "A point moved or is missing. Sync stopped. Compare the field page with current locations.",
+  "confirmSync": "Confirm after review",
+  "synced": "All queued visits synced.",
+  "syncFailed": "Operation failed. Check connection, register, access, expiry and passphrase. Access denial clears the local copy.",
+  "erase": "Erase area",
+  "eraseConfirm": "Erase this area and any unsynced visits?"
 }

@@ -13,6 +13,7 @@ for (const locale of ["ar-OM", "en-US"]) {
       localStorage.setItem(prefix + "tenant", "acme");
       localStorage.setItem(prefix + "permissions", JSON.stringify(permissions));
       localStorage.setItem(prefix + "lng", locale);
+      localStorage.setItem("GhaylGeo.theme", locale === "ar-OM" ? "dark" : "light");
     }, { locale, permissions });
     const data = {
       assets: [
@@ -35,8 +36,15 @@ for (const locale of ["ar-OM", "en-US"]) {
     const east = page.getByRole("button", { name: "E02 · East", exact: true });
     await expect(east).toBeVisible();
     expect((await east.boundingBox())!.x).toBeGreaterThan((await west.boundingBox())!.x);
-    await east.click();
+    await east.focus();
+    await page.keyboard.press("Enter");
     await expect(east).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar-OM" ? "rtl" : "ltr");
+    await page.locator("main input[type=search]").last().fill("e02");
+    await expect(west).toHaveCount(0);
+    await expect(east).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+    await page.screenshot({ path: test.info().outputPath("geo.png"), fullPage: true });
     await expect(page.getByRole("button", { name: /GeoJSON/ })).toHaveCount(0);
     await expect(page.locator("input[name=note]")).toHaveCount(0);
   });

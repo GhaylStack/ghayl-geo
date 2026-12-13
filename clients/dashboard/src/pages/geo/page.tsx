@@ -1,3 +1,4 @@
+import { FieldPack } from "./field";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -189,6 +190,8 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
       </Button>)}
       {canExport && <Button disabled={download.isPending || !visible.length} onClick={() => download.mutate({ unit, condition: filter, category, q })}>{t("export")}</Button>}
     </div>
+    {canInspect && canExport && <FieldPack subject={subject} assets={visible} revision={revision}
+      filters={{ unit, category, q, condition: filter }} refresh={result => cache.setQueryData(queryKey, result)} />}
     {download.isError && <p role="alert">{t("exportFailed")}</p>}
     {!selected ? <p>{data.assets.length ? t("noMatch") : t("empty")}</p> : <>
       <section className="grid gap-4 md:grid-cols-2">
