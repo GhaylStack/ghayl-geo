@@ -8,7 +8,7 @@ internal static class EvidenceImage
 {
     private static readonly SemaphoreSlim DecodeSlots = new(2, 2);
 
-    internal static async Task<bool> AcceptAsync(string type, long length, Stream stream, CancellationToken ct)
+    internal static async Task<bool> AcceptAsync(string type, long length, Stream stream, CancellationToken ct, EvidenceScanner? scanner = null)
     {
         if (length is < 16 or > 5_242_880 || type is not ("image/jpeg" or "image/png")) return false;
         await DecodeSlots.WaitAsync(ct).ConfigureAwait(false);
@@ -16,6 +16,7 @@ internal static class EvidenceImage
         {
             var bytes = new byte[length + 1];
             if (await stream.ReadAtLeastAsync(bytes, bytes.Length, false, ct).ConfigureAwait(false) != length) return false;
+            if (scanner is not null && !await scanner.CleanAsync(bytes.AsMemory(0, (int)length), ct).ConfigureAwait(false)) return false;
             var image = bytes.AsSpan(0, (int)length);
             bool png = type == "image/png";
             if (!(png ? CleanPng(image) : CleanJpeg(image))) return false;

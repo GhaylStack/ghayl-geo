@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiRequestError } from "@/lib/api-client";
+import { decodeJwt } from "@/auth/jwt";
 import { tokenStore } from "@/auth/token-store";
-import { fetchExport, readWorkspace, saveWorkspace, type Asset, type Edit, type ResponseData } from "@/api/geo";
+import { fetchExport, readFieldAccess, readWorkspace, saveWorkspace, type Asset, type Edit, type ResponseData } from "@/api/geo";
 
 type Point = Asset & { id: string };
 type Visit = Extract<Edit, { route: "update" }>;
@@ -12,7 +13,9 @@ type Pack = {
   scope: string; created: number; expires: number; revision: number;
   assets: Point[]; pending: Visit[];
 };
-type Vault = { check: () => void; data: Pack; save: (next: Pack) => Promise<void> };
+type Conflict = { edit: Visit; original: Point; live?: Point };
+type Feature = { id: string; geometry: { type: string; coordinates: number[] }; properties: Asset };
+type Vault = { erase: () => Promise<void>; check: () => void; data: Pack; save: (next: Pack) => Promise<void> };
 type Props = {
   subject: string[]; assets: Point[]; revision: number; filters: Parameters<typeof fetchExport>[0];
   refresh: (result: ResponseData) => void;
@@ -28,11 +31,13 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [exists, setExists] = useState(() => !!localStorage.getItem(slot));
+  const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [review, setReview] = useState<number>();
   useEffect(() => {
     function changed(event: StorageEvent) {
       if (event.key && event.key !== slot) return;
       setReview(undefined);
+      setConflicts([]);
       setStatus("");
       setExists(!!localStorage.getItem(slot));
     }
@@ -48,7 +53,11 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
     const form = event.currentTarget;
     const pass = String(new FormData(form).get("pass"));
     const session = tokenStore.getAccessToken();
+    let opened: Vault | undefined;
     const checkSession = () => {
+      const claims = decodeJwt(session);
+      if (!claims?.sub || claims.act_sub || claims.sub !== subject[1] || claims.tenant !== subject[0] ||
+          tokenStore.getTenant() !== subject[0]) throw new Error();
       if (!session || session !== tokenStore.getAccessToken()) throw new Error();
     };
     setBusy(true);
@@ -56,11 +65,32 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
     try {
       const { openVault }: { openVault: (key: string, pack?: Pack) => Promise<Vault> } =
         await import(/* @vite-ignore */ modulePath);
-      if (!exists) {
+      checkSession();
+      if (exists) {
+        const candidate = await openVault(pass);
+        if (candidate.data.scope !== scope || candidate.data.pending.length > 100) throw new Error();
+        opened = candidate;
+      }
+      const access = await readFieldAccess(filters.unit);
+      checkSession();
+      if (JSON.stringify([access.tenant, access.actor, access.unit]) !== scope) throw new Error();
+      if (!opened) {
         const exported = await (await fetchExport(filters)).text();
-        const ids = new Set(JSON.parse(exported).features.map((f: Point) => f.id));
-        if (!points.length || points.length > 250 || ids.size !== points.length || points.some(p => !ids.has(p.id)))
-          throw new Error();
+        const features: Feature[] = JSON.parse(exported).features;
+        const byId = new Map(features.map(f => [f.id, f]));
+        if (!points.length || points.length > 250 || features.length !== points.length || points.some(point => {
+          const f = byId.get(point.id);
+          return !f || f.geometry.type !== "Point" || f.geometry.coordinates.length !== 2 ||
+            f.geometry.coordinates[0] !== point.longitude || f.geometry.coordinates[1] !== point.latitude ||
+            f.properties.code !== point.code || f.properties.category !== point.category || f.properties.label !== point.label;
+        })) {
+          checkSession();
+          const fresh = await readWorkspace(filters.unit);
+          checkSession();
+          refresh(fresh);
+          setStatus(t("areaChanged"));
+          return;
+        }
         const registration = await navigator.serviceWorker.register("/geo-field/sw.js");
         const worker = registration.installing ?? registration.waiting ?? registration.active;
         if (!worker) throw new Error();
@@ -79,46 +109,74 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
         return;
       }
 
-      const vault = await openVault(pass);
+      const vault = opened;
       const pack = vault.data;
-      if (pack.scope !== scope || pack.pending.length > 100) throw new Error();
+      vault.check();
       const current = await readWorkspace(filters.unit);
       checkSession();
       vault.check();
       refresh(current);
-      // A retry after a lost response may already be committed. The server verifies its full payload.
-      const changed = pack.pending.some(edit => {
+      // Reconcile an acknowledged visit even if its point subsequently moved.
+      const uncommitted = pack.pending.filter(edit => !current.data.inspections.some(item =>
+        item.requestId === edit.requestId && item.assetId === edit.id && item.author === subject[1] &&
+        item.note === edit.note && item.condition === edit.condition && !item.attachment && !edit.attachment));
+      if (uncommitted.length !== pack.pending.length) {
+        pack.pending = uncommitted;
+        await vault.save(pack);
+      }
+      const pendingReview = pack.pending.flatMap(edit => {
         const original = pack.assets.find(a => a.id === edit.id);
         const live = current.data.assets.find(a => a.id === edit.id);
-        return !live || !original || live.longitude !== original.longitude || live.latitude !== original.latitude;
+        if (!original) throw new Error();
+        if (live && live.longitude === original.longitude && live.latitude === original.latitude) return [];
+        return [{ edit, original, live }];
       });
-      if (changed || (current.revision !== pack.revision && review !== current.revision && pack.pending.length)) {
-        setReview(changed ? undefined : current.revision);
-        setStatus(changed ? t("moved") : t("review"));
+      if (current.revision !== review && pack.pending.length &&
+          (current.revision !== pack.revision || pendingReview.length)) {
+        setReview(current.revision);
+        setConflicts(pendingReview);
+        setStatus(pendingReview.length ? t("moved") : t("review"));
         return;
       }
+      const approved = new Set(new FormData(form).getAll("approve"));
       setReview(undefined);
+      setConflicts([]);
       let version = current.revision;
-      while (pack.pending.length) {
+      for (const edit of [...pack.pending]) {
         checkSession();
         vault.check();
-        const edit = pack.pending[0];
         if (edit.route !== "update" || !edit.requestId || edit.attachment) throw new Error();
+        const conflict = pendingReview.find(item => item.edit === edit);
+        if (conflict && (!conflict.live || !approved.has(edit.requestId))) continue;
         const result = await saveWorkspace({ unit: filters.unit, revision: version, edit });
         checkSession();
+        vault.check();
         refresh(result);
+        // Idempotent replay can return newer, unrelated changes. Review before sending another visit.
+        pack.pending.splice(pack.pending.indexOf(edit), 1);
+        if (result.revision !== version + 1 && pack.pending.length) {
+          await vault.save(pack);
+          setStatus(t("review"));
+          return;
+        }
         version = result.revision;
         pack.revision = version;
-        pack.pending.shift();
         await vault.save(pack);
+      }
+      if (pack.pending.length) {
+        setStatus(t("moved"));
+        setReview(version);
+        setConflicts(pendingReview.filter(item => pack.pending.includes(item.edit)));
+        return;
       }
       setStatus(t("synced"));
       form.reset();
     } catch (error) {
-      if (session === tokenStore.getAccessToken() && error instanceof ApiRequestError && [401, 403].includes(error.status)) {
-        localStorage.removeItem(slot);
-        setExists(false);
+      if (opened && error instanceof ApiRequestError && error.status === 403) {
+        await opened.erase().catch(() => undefined);
       }
+      setReview(undefined);
+      setConflicts([]);
       setExists(!!localStorage.getItem(slot));
       setStatus(t("syncFailed"));
     } finally { setBusy(false); }
@@ -129,6 +187,12 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
     <p>{t("retention")}</p>
     {!exists && <p>{t("assets")} · {points.length}/250 · {size.toLocaleString(i18n.language)} {t("bytes")}</p>}
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+      {conflicts.map(({ edit, original, live }) => <label className="w-full break-words" key={review + ":" + edit.requestId}>
+        <bdi>{original.code}</bdi> · <bdi>{edit.note}</bdi> · <bdi dir="ltr">{original.longitude}, {original.latitude}</bdi>
+        {live && <> → <bdi dir="ltr">{live.longitude}, {live.latitude}</bdi>
+          <input className="mx-2" type="checkbox" name="approve" value={edit.requestId} disabled={busy} />
+          {t("approveMove")}</>}
+      </label>)}
       <label>{t("pass")}<Input type="password" required minLength={12} name="pass" autoComplete="off" /></label>
       <Button disabled={busy || (!exists && (!points.length || points.length > 250))}>
         {exists ? review === undefined ? t("sync") : t("confirmSync") : t("prepare")}
@@ -138,8 +202,11 @@ export function FieldPack({ subject, assets, revision, filters, refresh }: Props
     {exists && <div className="flex flex-wrap items-center gap-4">
       <a className="underline" href="/geo-field/index.html">{t("openField")}</a>
       <Button variant="outline" disabled={busy} onClick={() => {
+        const previous = localStorage.getItem(slot);
         if (!window.confirm(t("eraseConfirm"))) return;
+        if (previous !== localStorage.getItem(slot)) return;
         localStorage.removeItem(slot);
+        setConflicts([]);
         setReview(undefined);
         setStatus("");
         setExists(false);

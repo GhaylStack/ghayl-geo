@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GhaylGeo.Modules.Geo;
 
 internal sealed class GeoFilePolicy(GeoDbContext db, ICurrentUser caller, IUserPermissionService permissions,
-    IOrganizationAccess access, IOrganizationParticipants units) : IFileAccessPolicy, IFileContentPolicy
+    IOrganizationAccess access, IOrganizationParticipants units, EvidenceScanner scanner) : IFileAccessPolicy, IFileContentPolicy
 {
     public string OwnerType => "GeoAsset";
     public bool RequiresPrivateFiles => true;
@@ -63,5 +63,5 @@ internal sealed class GeoFilePolicy(GeoDbContext db, ICurrentUser caller, IUserP
     }
 
     public Task<bool> AcceptAsync(string type, long length, Stream stream, CancellationToken cancellationToken) =>
-        EvidenceImage.AcceptAsync(type, length, stream, cancellationToken);
+        EvidenceImage.AcceptAsync(type, length, stream, cancellationToken, scanner);
 }

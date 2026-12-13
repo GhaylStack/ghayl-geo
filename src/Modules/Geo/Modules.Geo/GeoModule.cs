@@ -29,6 +29,7 @@ public sealed class GeoModule : IModule
         builder.Services.AddHeroDbContext<GeoDbContext>();
         builder.Services.AddScoped<IDbInitializer, GeoDbInitializer>();
         builder.Services.AddScoped<WorkspaceService>();
+        builder.Services.AddSingleton<EvidenceScanner>();
         builder.Services.AddScoped<GhaylGeo.Modules.Files.Contracts.IFileAccessPolicy, GeoFilePolicy>();
         builder.Services.AddScoped(provider =>
         {
@@ -53,6 +54,8 @@ public sealed class GeoModule : IModule
         group.MapGet("/units", async (IOrganizationParticipants units, CancellationToken ct) =>
             Results.Ok(await units.ListActiveUnitsAsync(GeoPermissions.View, ct).ConfigureAwait(false)))
             .WithName("ListGeoUnits").RequirePermission(GeoPermissions.View);
+        group.MapGet("/field-access", (WorkspaceService service, CancellationToken ct) => service.FieldAccessAsync(ct))
+            .WithName("GetGeoFieldAccess").RequirePermission(GeoPermissions.View, GeoPermissions.Inspect, GeoPermissions.Export);
         group.MapGet("/workspace", (WorkspaceService service, CancellationToken ct) => service.ReadAsync(ct))
             .WithName("GetGeoWorkspace").RequirePermission(GeoPermissions.View);
         group.MapPost("/manage", (ManageWorkspace command, WorkspaceService service, CancellationToken ct) =>

@@ -53,7 +53,7 @@
   "openField": "Open offline field page",
   "sync": "Review and sync",
   "review": "Register changed. Review current records before confirming pending visits.",
-  "moved": "A point moved or is missing. Sync stopped. Compare the field page with current locations.",
+  "moved": "A point moved or is missing. Only checked visits and visits to unchanged points will sync. Others stay pending.",
   "confirmSync": "Confirm after review",
   "synced": "All queued visits synced.",
   "syncFailed": "Operation failed. Check connection, register, access, expiry and passphrase. Access denial clears the local copy.",
@@ -61,5 +61,7 @@
   "eraseConfirm": "Erase this area and any unsynced visits?",
   "move": "Correct location",
   "reason": "Reason",
-  "confirmMove": "I checked the coordinate order"
+  "confirmMove": "I checked the coordinate order",
+  "approveMove": "Attach this visit to the relocated point",
+  "areaChanged": "The selection changed. Review the refreshed points and save again."
 }

@@ -18,6 +18,8 @@ export type ResponseData = { revision: number; data: Data };
 const base = "/api/v1/geo";
 const scope = (unit: string) => unit ? "?unit=" + encodeURIComponent(unit) : "";
 export const readUnits = () => apiFetch<{ id: string; name: string; arabicName?: string }[]>(base + "/units");
+export const readFieldAccess = (unit: string) => apiFetch<{ tenant: string; actor: string; unit: string }>(
+  base + "/field-access" + scope(unit), { cache: "no-store" });
 export const readWorkspace = (unit: string) => apiFetch<ResponseData>(base + "/workspace" + scope(unit));
 
 export function saveWorkspace({ unit, revision, edit }: { unit: string; revision: number; edit: Edit }) {
@@ -35,7 +37,7 @@ export async function fetchExport({ condition, unit, category, q }: Filters) {
   if (category) params.set("category", category);
   if (q.trim()) params.set("q", q.trim());
   const filter = "?" + params.toString();
-  return apiFetch<Blob>(base + "/export" + filter, { responseType: "blob" });
+  return apiFetch<Blob>(base + "/export" + filter, { responseType: "blob", cache: "no-store" });
 }
 
 export async function exportAssets(filters: Filters) {

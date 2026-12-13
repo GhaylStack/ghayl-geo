@@ -53,6 +53,14 @@ internal sealed class WorkspaceService(
         ? new Workspace()
         : JsonSerializer.Deserialize<Workspace>(row.Payload) ?? throw new JsonException();
 
+    internal async Task<IResult> FieldAccessAsync(CancellationToken ct)
+    {
+        var actor = ScopedActor();
+        if (actor is null || !await AllowedAsync(GeoPermissions.Inspect, ct).ConfigureAwait(false)
+            || !await AllowedAsync(GeoPermissions.Export, ct).ConfigureAwait(false)) return Results.Forbid();
+        return Results.Ok(new { tenant = _tenantId, actor, unit = request?.Unit ?? "" });
+    }
+
     internal async Task<IResult> ReadAsync(CancellationToken ct)
     {
         if (ScopedActor() is null || !await AllowedAsync(GeoPermissions.View, ct).ConfigureAwait(false)) return Results.Forbid();

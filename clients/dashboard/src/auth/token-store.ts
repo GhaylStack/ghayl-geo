@@ -1,3 +1,5 @@
+import { decodeJwt } from "./jwt";
+
 // The GhaylGeo segment is substituted with the generated project name (e.g. FMS).
 // Browser storage is origin-scoped; never reuse an older project's credentials
 // when different projects are run on the same localhost port. Do not migrate or
@@ -60,6 +62,11 @@ export const tokenStore = {
   },
 
   setTokens(accessToken: string, refreshToken: string) {
+    const previous = decodeJwt(readTokenValue(ACCESS_KEY));
+    const next = decodeJwt(accessToken);
+    if (!previous?.sub || !next?.sub || previous.sub !== next.sub || previous.tenant !== next.tenant ||
+        previous.act_sub !== next.act_sub || previous.act_tenant !== next.act_tenant)
+      localStorage.removeItem("GhaylGeo.dashboard.field.v1");
     localStorage.setItem(ACCESS_KEY, accessToken);
     localStorage.setItem(REFRESH_KEY, refreshToken);
     emit();

@@ -61,6 +61,14 @@ export type AuthContextValue = {
   stopImpersonation: () => Promise<{ signedOut: boolean }>;
 };
 
+const fieldSlot = "GhaylGeo.dashboard.field.v1";
+function applyPermissions(perms: string[], previous: string | null) {
+  if (previous && previous === localStorage.getItem(fieldSlot) &&
+      !["View", "Export", "Inspect"].every(action => perms.includes("Permissions.Geo.Workspace." + action)))
+    localStorage.removeItem(fieldSlot);
+  tokenStore.setPermissions(perms);
+}
+
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
 // Permissions are NOT in the JWT (it carries only role names). They're fetched
@@ -188,10 +196,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       try {
+        const previous = localStorage.getItem(fieldSlot);
         const perms = await getMyPermissions();
         if (cancelled || sessionScope(decodeJwt(tokenStore.getAccessToken())) !== subject) return;
         // setPermissions emits → the subscribe listener rebuilds `user` with the list.
-        tokenStore.setPermissions(perms);
+        applyPermissions(perms, previous);
         setPermissionsHydrated(true);
       } catch {
         // A fetch failure must not sign the user out — gated UI just stays
@@ -342,9 +351,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const scope = sessionScope(decodeJwt(tokenStore.getAccessToken()));
     if (!scope) return;
     try {
+      const previous = localStorage.getItem(fieldSlot);
       const perms = await getMyPermissions();
       if (sessionScope(decodeJwt(tokenStore.getAccessToken())) !== scope) return;
-      tokenStore.setPermissions(perms);
+      applyPermissions(perms, previous);
     } catch {
       /* swallow — see hydration effect */
     }

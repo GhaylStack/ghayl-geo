@@ -14,15 +14,56 @@ const captions = {
 for (const [id, words] of Object.entries(captions)) el(id).textContent = t(...words);
 const fail = () => el("status").textContent = t("Unavailable or expired. Check your passphrase and storage.",
   "تعذر الفتح أو انتهت الصلاحية. تحقق من عبارة المرور والتخزين.");
-const lock = () => location.reload();
+const lock = () => {
+  el("area").hidden = true;
+  location.reload();
+};
+async function verify(vault) {
+  vault.check();
+  if (!navigator.onLine) return;
+  const [tenant, actor, unit] = JSON.parse(vault.data.scope);
+  const response = await fetch("/api/v1/geo/field-access" + (unit ? "?unit=" + encodeURIComponent(unit) : ""), {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
+    headers: { tenant, Authorization: "Bearer " + localStorage.getItem("GhaylGeo.dashboard.accessToken") }
+  });
+  if (response.status === 403) await vault.erase();
+  if (!response.ok) throw new Error();
+  const current = await response.json();
+  vault.check();
+  if (tenant !== current.tenant || actor !== current.actor || unit !== current.unit) throw new Error();
+}
 el("lock").onclick = lock;
-window.addEventListener("storage", e => { if (!e.key || e.key.endsWith("field.v1") || !e.newValue) lock(); });
+window.addEventListener("storage", e => { if (!e.key || e.key.endsWith("field.v1") || e.key.endsWith(".accessToken") || e.key.endsWith(".tenant") || !e.newValue) lock(); });
 window.addEventListener("pageshow", e => { if (e.persisted) lock(); });
 el("unlock").onsubmit = async event => {
   event.preventDefault();
+  el("open").disabled = true;
   try {
     const input = document.querySelector("input");
-    const { data, save } = await openVault(input.value);
+    const vault = await openVault(input.value);
+    const { data, save } = vault;
+    await verify(vault);
+    if (navigator.onLine) void navigator.serviceWorker.getRegistration().then(reg => reg?.update()).catch(() => {});
+    let validating = false;
+    async function recheck() {
+      if (validating) return;
+      validating = true;
+      el("area").hidden = true;
+      el("status").textContent = "";
+      try {
+        await verify(vault);
+        el("area").hidden = false;
+        render();
+      } catch { lock(); }
+      finally { validating = false; }
+    }
+    window.addEventListener("online", recheck);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        el("area").hidden = true;
+        el("status").textContent = "";
+      } else void recheck();
+    });
     input.value = "";
     el("unlock").hidden = true;
     el("area").hidden = false;
@@ -68,12 +109,14 @@ el("unlock").onsubmit = async event => {
       const pending = [...data.pending, { route: "update", id: select.value, requestId: crypto.randomUUID(),
         condition: el("choice").value, note }];
       try {
+        await verify(vault);
         await save({ ...data, pending });
         data.pending = pending;
         document.querySelector("textarea").value = "";
         render();
-      } catch { fail(); }
+      } catch { if (!localStorage.getItem("GhaylGeo.dashboard.field.v1")) lock(); else fail(); }
       finally { el("queue").disabled = false; }
     };
   } catch { fail(); }
+  finally { el("open").disabled = false; }
 };

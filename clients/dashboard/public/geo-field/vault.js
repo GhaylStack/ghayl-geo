@@ -18,15 +18,22 @@ export async function openVault(passphrase, initial) {
   const data = initial ?? JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: bytes(packet.iv) }, key, bytes(packet.body))));
   const expires = data.expires;
+  const tenant = localStorage.getItem("GhaylGeo.dashboard.tenant");
+  const payload = session.split(".")[1];
+  const claims = JSON.parse(new TextDecoder().decode(Uint8Array.fromBase64(
+    payload.replace(/-/g, "+").replace(/_/g, "/"))));
+  const [ownerTenant, owner] = JSON.parse(data.scope);
+  if (!owner || !tenant || tenant !== ownerTenant || claims.tenant !== tenant || claims.sub !== owner || claims.act_sub)
+    throw new Error("Wrong owner");
   const check = () => {
-    if (session !== localStorage.getItem("GhaylGeo.dashboard.accessToken") || previous !== localStorage.getItem(slot))
+    if (tenant !== localStorage.getItem("GhaylGeo.dashboard.tenant") || session !== localStorage.getItem("GhaylGeo.dashboard.accessToken") || previous !== localStorage.getItem(slot))
       throw new Error("Session changed");
     if (!Number.isFinite(expires) || Date.now() >= expires) throw new Error("Expired");
   };
   await navigator.locks.request(slot, async () => {
     try { check(); }
     catch (error) {
-      if (previous && previous === localStorage.getItem(slot) && Date.now() >= expires)
+      if (session === localStorage.getItem("GhaylGeo.dashboard.accessToken") && previous && previous === localStorage.getItem(slot) && Date.now() >= expires)
         localStorage.removeItem(slot);
       throw error;
     }
@@ -44,5 +51,9 @@ export async function openVault(passphrase, initial) {
     });
   };
   if (initial) await save(initial);
-  return { data, save, check };
+  const erase = () => navigator.locks.request(slot, async () => {
+    check();
+    localStorage.removeItem(slot);
+  });
+  return { data, save, check, erase };
 }

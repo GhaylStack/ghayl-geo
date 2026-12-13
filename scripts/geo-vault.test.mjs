@@ -5,9 +5,10 @@ import { openVault } from "../clients/dashboard/public/geo-field/vault.js";
 const slot = "GhaylGeo.dashboard.field.v1";
 const session = "GhaylGeo.dashboard.accessToken";
 const pass = crypto.randomUUID();
-const initial = () => ({ expires: Date.now() + 86400000, pending: [] });
+const token = sub => "test." + btoa(JSON.stringify({ tenant: "test", sub })) + ".test";
+const initial = () => ({ scope: JSON.stringify(["test", "owner", ""]), expires: Date.now() + 86400000, pending: [] });
 beforeEach(() => {
-  const store = new Map([[session, crypto.randomUUID()]]);
+  const store = new Map([[session, token("owner")], ["GhaylGeo.dashboard.tenant", "test"]]);
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
     getItem: key => store.get(key) ?? null,
     setItem: (key, value) => store.set(key, value),
@@ -56,4 +57,23 @@ test("quota failure preserves the previous encrypted queue and permits retry", a
   localStorage.setItem = write;
   await active.save(next);
   assert.deepEqual((await openVault(pass)).data.pending, ["visit"]);
+});
+
+test("same-tenant account changes cannot unlock another inspector's visits", async () => {
+  await openVault(pass, initial());
+  localStorage.setItem(session, token("other"));
+  await assert.rejects(openVault(pass), /Wrong owner/);
+  localStorage.setItem("GhaylGeo.dashboard.tenant", "other");
+  localStorage.setItem(session, token("owner"));
+  await assert.rejects(openVault(pass), /Wrong owner/);
+});
+
+test("denial erases only the checked encrypted version", async () => {
+  const original = await openVault(pass, initial());
+  const stale = await openVault(pass);
+  await original.save({ ...original.data, pending: ["visit"] });
+  await assert.rejects(stale.erase(), /Session changed/);
+  assert.deepEqual((await openVault(pass)).data.pending, ["visit"]);
+  await original.erase();
+  assert.equal(localStorage.getItem(slot), null);
 });

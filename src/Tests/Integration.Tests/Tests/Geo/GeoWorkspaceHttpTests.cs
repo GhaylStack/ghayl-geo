@@ -19,6 +19,31 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
     private readonly AuthHelper _auth = new(factory);
 
     [Fact]
+    public async Task Field_access_requires_all_three_current_unit_grants()
+    {
+        using var admin = await _auth.CreateRootAdminClientAsync();
+        var unit = await OrganizationScenario.UnitAsync(admin, await OrganizationScenario.TypeAsync(admin));
+        var grants = new[] { "Permissions.Geo.Workspace.View", "Permissions.Geo.Workspace.Inspect", "Permissions.Geo.Workspace.Export" };
+        var (userId, email) = await new OrganizationScenario(_factory).CreateUserAsync(admin, grants);
+        using var member = await _auth.CreateAuthenticatedClientAsync(email, TestConstants.DefaultPassword);
+        var endpoint = $"{Prefix}/field-access?unit={unit}";
+        Guid last = default;
+        foreach (var permission in grants)
+        {
+            (await member.GetAsync(endpoint)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            last = await OrganizationScenario.PostIdAsync(admin, $"units/{unit}/grants",
+                new { id = unit, userId, permission, includeDescendants = false, validFromUtc = DateTimeOffset.UtcNow.AddMinutes(-1) });
+        }
+        var allowed = await member.GetFromJsonAsync<JsonElement>(endpoint);
+        allowed.GetProperty("actor").GetGuid().ShouldBe(userId);
+        allowed.GetProperty("unit").GetGuid().ShouldBe(unit);
+        allowed.GetProperty("tenant").GetString().ShouldBe(TestConstants.RootTenantId);
+        (await admin.PostAsync($"/api/v1/organizations/units/{unit}/grants/{last}/revoke", null)).EnsureSuccessStatusCode();
+        (await member.GetAsync(endpoint)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await member.GetAsync($"{Prefix}/workspace?unit={unit}")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Unit_import_private_photo_retry_and_revocation()
     {
         using var admin = await _auth.CreateRootAdminClientAsync();
@@ -28,10 +53,14 @@ public sealed class GeoWorkspaceHttpTests(GhaylWebApplicationFactory factory)
         var (userId, email) = await new OrganizationScenario(_factory).CreateUserAsync(admin, view);
         using var viewer = await _auth.CreateAuthenticatedClientAsync(email, TestConstants.DefaultPassword);
         var read = Prefix + "/workspace" + scope;
+        var field = Prefix + "/field-access" + scope;
+        (await admin.GetAsync(field)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await viewer.GetAsync(field)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await viewer.GetAsync(read)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var grant = await OrganizationScenario.PostIdAsync(admin, $"units/{unit}/grants",
             new { id = unit, userId, permission = view, includeDescendants = false, validFromUtc = DateTimeOffset.UtcNow.AddMinutes(-1) });
         (await viewer.GetAsync(read)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await viewer.GetAsync(field)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var code = Guid.NewGuid().ToString("N");
         var feature = new { type = "Feature", properties = new { code, label = "مرفق", category = "Facilities" },
             geometry = new { type = "Point", coordinates = new[] { 58.4059m, 23.588m } } };
