@@ -1,5 +1,21 @@
 import { expect, test, type Download } from "@playwright/test";
 import { installShellMocks } from "../helpers/shell-mocks";
+import { matches, parseLayer } from "../../src/pages/geo/geometry";
+
+test("WGS84 proximity across the antimeridian and unsupported paths", () => {
+  const geometry = { type: "Point" as const, coordinates: [179.999, 0] as [number, number] };
+  expect(matches({ geometry, metres: 223 }, [-179.999, 0])).toBe(true);
+  expect(matches({ geometry, metres: 222 }, [-179.999, 0])).toBe(false);
+  expect(matches({ geometry: { type: "Point", coordinates: [-180, 15] }, metres: 0 }, [180, 15])).toBe(true);
+  expect(matches({ geometry: { type: "LineString", coordinates: [[-179.999, -1], [-179.999, 1]] },
+    metres: 223 }, [179.999, 0])).toBe(true);
+  expect(matches({ geometry: { type: "LineString", coordinates: [[-1, 0], [1, 0]] },
+    metres: 223 }, [180, 0])).toBe(false);
+  const collection = (geometry: unknown) => parseLayer({ type: "FeatureCollection",
+    features: [{ type: "Feature", properties: null, geometry }] }, "Layer");
+  expect(() => collection({ type: "Polygon", coordinates: [[[179, 1], [-179, 1], [179, 2], [179, 1]]] })).toThrow("splitShape");
+  expect(() => collection({ type: "MultiPoint", coordinates: [[1, 1], [2, 2]] })).toThrow("unsupportedShape");
+});
 
 async function readDownload(file: Download) {
   const stream = await file.createReadStream();
@@ -68,6 +84,12 @@ for (const locale of ["ar-OM", "en-US"]) {
     await load(layer);
     const selector = page.locator("#geo-spatial");
     await selector.selectOption("0-0");
+    await load({ ...layer, features: [features[0], { ...features[0], geometry: {
+      type: "LineString", coordinates: [[179, 0], [-179, 0]],
+    } }] });
+    await expect(controls.getByRole("alert")).toContainText("180°");
+    await expect(controls.getByRole("alert")).toContainText("2");
+    await expect(selector).toHaveValue("0-0");
     const markers = page.locator("main button[title]");
     await expect(markers).toHaveCount(1);
     await expect(markers).toHaveAttribute("title", "M-1");

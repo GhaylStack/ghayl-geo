@@ -86,6 +86,13 @@ test("Geo import previews longitude first and dashboard sign-out locks the other
   const point = { code: "A-01", label: "مرفق", category: "Park" };
   const feature = { type: "Feature", geometry: { type: "Point", coordinates: [58.4059, 23.588] }, properties: point };
   await page.locator("main input[accept*='geojson']:not(#geo-layer-file)").setInputFiles({
+    name: "mixed.geojson", mimeType: "application/geo+json",
+    buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [feature, { ...feature,
+      geometry: { type: "LineString", coordinates: [[179, 0], [-179, 0]] } }] })),
+  });
+  await expect(page.getByRole("alert").filter({ hasText: "only WGS84 points" })).toContainText("2");
+  await expect(page.getByRole("button", { name: /Import all points/ })).toHaveCount(0);
+  await page.locator("main input[accept*='geojson']:not(#geo-layer-file)").setInputFiles({
     name: "points.geojson", mimeType: "application/geo+json",
     buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [feature] })),
   });

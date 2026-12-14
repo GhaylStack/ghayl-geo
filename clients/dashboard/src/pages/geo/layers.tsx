@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { parseLayer, parts, type Layer, type Overlay, type Position, type SpatialQuery } from "./geometry";
+import { parseLayer, parts, UnsupportedShape, type Layer, type Overlay, type Position, type SpatialQuery } from "./geometry";
 
 const control = "block w-full min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-card)] p-2";
 const colors = ["#0369a1", "#be123c", "#047857", "#7e22ce"];
@@ -49,8 +49,10 @@ export function useVectorLayers() {
       const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
       add(parseLayer(data, file.name.replace(/\.geojson$|\.json$/i, "")));
     } catch (reason) {
-      const row = reason instanceof Error && /^\d+$/.test(reason.message) ? reason.message : "";
-      setError(t("shapeError") + (row ? " · " + t("row") + " " + row : ""));
+      const row = reason instanceof UnsupportedShape ? reason.row :
+        reason instanceof Error && /^\d+$/.test(reason.message) ? reason.message : "";
+      const message = reason instanceof UnsupportedShape ? t(reason.message) : t("shapeError");
+      setError(message + (row ? " · " + t("row") + " " + row : ""));
     } finally { setBusy(false); }
   }
 
@@ -71,7 +73,7 @@ export function useVectorLayers() {
       setText("");
       setDrawing(false);
       form.reset();
-    } catch { setError(t("shapeError")); }
+    } catch (reason) { setError(reason instanceof UnsupportedShape ? t(reason.message) : t("shapeError")); }
   }
 
   function restore(saved: Layer[]) {

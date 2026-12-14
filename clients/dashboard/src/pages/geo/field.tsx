@@ -1,4 +1,4 @@
-import type { Layer } from "./geometry";
+import { UnsupportedShape, type Layer } from "./geometry";
 import type { AerialLayer } from "./aerial";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,9 @@ type Props = {
 };
 
 const slot = "GhaylGeo.dashboard.field.v1";
-const modulePath = "/geo-field/vault.js";
+// Use the same static URL as the field page. A relative dynamic import makes
+// Vite request the public file as a transformed module during development.
+const modulePath = new URL("/geo-field/vault.js", window.location.origin).href;
 const project = ({ id, code, label, category, longitude, latitude }: Point) =>
   ({ id, code, label, category, longitude, latitude });
 
@@ -198,7 +200,7 @@ export function FieldPack({ aerial, layers, restoreLayers, subject, assets, revi
       setReview(undefined);
       setConflicts([]);
       setExists(!!localStorage.getItem(slot));
-      setStatus(t("syncFailed"));
+      setStatus(error instanceof UnsupportedShape ? t(error.message) : t("syncFailed"));
     } finally { setBusy(false); }
   }
 

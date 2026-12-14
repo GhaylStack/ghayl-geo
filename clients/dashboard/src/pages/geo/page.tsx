@@ -1,5 +1,5 @@
 import { useVectorLayers } from "./layers";
-import { matches } from "./geometry";
+import { matches, position } from "./geometry";
 import { AerialControls, type AerialLayer } from "./aerial";
 import { FieldPack } from "./field";
 import { useState, type FormEvent } from "react";
@@ -62,6 +62,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const [aerial, setAerial] = useState<AerialLayer>();
   const [location, setLocation] = useState("");
   const [fileError, setFileError] = useState(false);
+  const [invalidPoint, setInvalidPoint] = useState<number>();
   const [reading, setReading] = useState(false);
   const [selection, select] = useState("");
   const [filter, setFilter] = useState<Condition | "all">("all");
@@ -106,14 +107,25 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   };
   async function previewFile(file?: File) {
     setPreview(undefined);
+    setInvalidPoint(undefined);
     setFileError(false);
     if (!file) return;
     setReading(true);
     try {
       if (file.size > 2_000_000) throw new Error();
       const collection = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
-      if (collection?.type !== "FeatureCollection" || !Array.isArray(collection.features) ||
+      if (collection?.type !== "FeatureCollection" || "crs" in collection || !Array.isArray(collection.features) ||
         !collection.features.length || collection.features.length > 1000) throw new Error();
+      for (const [index, feature] of collection.features.entries()) {
+        try {
+          if (feature?.type !== "Feature" || "crs" in feature ||
+              feature.geometry?.type !== "Point" || "crs" in feature.geometry) throw new Error();
+          position(feature.geometry.coordinates);
+        } catch {
+          setInvalidPoint(index + 1);
+          return;
+        }
+      }
       const rows = collection.features.map((item: { properties?: { code?: unknown }; geometry?: { coordinates?: unknown[] } }) =>
         [item?.properties?.code, item?.geometry?.coordinates?.[0], item?.geometry?.coordinates?.[1]]
           .map(v => typeof v === "number" || typeof v === "string" ? String(v).slice(0, 40) : "—"));
@@ -202,6 +214,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
       </form>
       <label className="block">{t("importHelp")}<Input type="file" accept=".geojson,.json" disabled={blocked}
         onChange={event => void previewFile(event.target.files?.[0])} /></label>
+      {invalidPoint && <p role="alert">{t("pointsOnly")} · {t("row")} {invalidPoint}</p>}
       {preview && <>
         <div className="max-h-48 overflow-auto"><table className="w-full text-start">
           <thead><tr><th>#</th><th>{t("code")}</th><th>{t("longitude")}</th><th>{t("latitude")}</th></tr></thead>

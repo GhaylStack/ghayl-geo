@@ -38,7 +38,14 @@ function classify(ring: Position[], p: Position) {
   return inside ? "inside" : "outside";
 }
 
-function position(value: unknown): Position {
+export class UnsupportedShape extends Error {
+  constructor(issue: "splitShape" | "unsupportedShape") {
+    super(issue);
+  }
+  row?: number;
+}
+
+export function position(value: unknown): Position {
   if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite) ||
       Math.abs(value[0]) > 180 || Math.abs(value[1]) > 90) throw new Error();
   return [value[0], value[1]];
@@ -49,7 +56,8 @@ function path(value: unknown): Position[] {
   const vertices = value.map(position);
   for (let i = 1; i < vertices.length; i++) {
     const a = vertices[i - 1], b = vertices[i];
-    if (same(a, b) || Math.abs(a[0] - b[0]) > 180) throw new Error();
+    if (Math.abs(a[0] - b[0]) > 180) throw new UnsupportedShape("splitShape");
+    if (same(a, b)) throw new Error();
   }
   return vertices;
 }
@@ -90,13 +98,14 @@ export function parts(g: Geometry): Position[][] {
 }
 
 function geometry(value: unknown): Geometry {
-  if (!value || typeof value !== "object" || !("type" in value) || !("coordinates" in value) || "crs" in value)
+  if (!value || typeof value !== "object" || !("type" in value) || "crs" in value)
     throw new Error();
+  if (!("coordinates" in value)) throw new UnsupportedShape("unsupportedShape");
   const { type, coordinates } = value;
   if (type === "Point") return { type, coordinates: position(coordinates) };
   if (type === "LineString") return { type, coordinates: path(coordinates) };
   if (type === "Polygon") return { type, coordinates: polygon(coordinates) };
-  throw new Error();
+  throw new UnsupportedShape("unsupportedShape");
 }
 
 export function parseLayer(input: unknown, fallback: string): Layer {
@@ -115,7 +124,13 @@ export function parseLayer(input: unknown, fallback: string): Layer {
       count += parts(shape).flat().length;
       if (count > 2000) throw new Error();
       return { type: "Feature", id: f.id, geometry: shape, properties: f.properties };
-    } catch { throw new Error(String(index + 1)); }
+    } catch (error) {
+      if (error instanceof UnsupportedShape) {
+        error.row = index + 1;
+        throw error;
+      }
+      throw new Error(String(index + 1));
+    }
   });
   return { type: "FeatureCollection", name, features };
 }
@@ -125,14 +140,23 @@ export function matches({ geometry: g, metres }: SpatialQuery, p: Position): boo
     const [outer, ...holes] = g.coordinates;
     return classify(outer, p) !== "outside" && !holes.some(h => classify(h, p) === "inside");
   }
-  // Local tangent plane at the asset. Distances are approximate for a local work area.
-  const scale = 6371008.8 * Math.PI / 180;
-  const xScale = Math.cos(p[1] * Math.PI / 180) * scale;
-  const xy = (v: Position): Position => [(v[0] - p[0]) * xScale, (v[1] - p[1]) * scale];
-  if (g.type === "Point") return Math.hypot(...xy(g.coordinates)) <= metres;
+  const rad = Math.PI / 180, radius = 6371008.8;
+  const delta = (degrees: number) => degrees > 180 ? degrees - 360 : degrees < -180 ? degrees + 360 : degrees;
+  if (g.type === "Point") {
+    const [lon, lat] = g.coordinates;
+    const h = Math.sin((lat - p[1]) * rad / 2) ** 2 +
+      Math.cos(lat * rad) * Math.cos(p[1] * rad) * Math.sin(delta(lon - p[0]) * rad / 2) ** 2;
+    return 2 * radius * Math.asin(Math.min(1, Math.sqrt(h))) <= metres;
+  }
+  // Local tangent plane. Move the entire segment to its nearest world copy,
+  // never its endpoints independently (that could create a false crossing).
+  const scale = radius * rad;
+  const xScale = Math.cos(p[1] * rad) * scale;
   for (let i = 1; i < g.coordinates.length; i++) {
-    const [x, y] = xy(g.coordinates[i - 1]), [u, v] = xy(g.coordinates[i]);
-    const dx = u - x, dy = v - y, length2 = dx * dx + dy * dy;
+    const a = g.coordinates[i - 1], b = g.coordinates[i];
+    const centre = (a[0] + b[0]) / 2;
+    const x = (delta(centre - p[0]) + a[0] - centre) * xScale, y = (a[1] - p[1]) * scale;
+    const dx = (b[0] - a[0]) * xScale, dy = (b[1] - a[1]) * scale, length2 = dx * dx + dy * dy;
     const t = length2 ? Math.max(0, Math.min(1, -(x * dx + y * dy) / length2)) : 0;
     if (Math.hypot(x + t * dx, y + t * dy) <= metres) return true;
   }
