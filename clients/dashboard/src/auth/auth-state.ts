@@ -55,12 +55,4 @@ export type AuthContextValue = {
   stopImpersonation: () => Promise<{ signedOut: boolean }>;
 };
 
-const fieldSlot = "GhaylGeo.dashboard.field.v1";
-function applyPermissions(perms: string[], previous: string | null) {
-  if (previous && previous === localStorage.getItem(fieldSlot) &&
-      !["View", "Export", "Inspect"].every(action => perms.includes("Permissions.Geo.Workspace." + action)))
-    localStorage.removeItem(fieldSlot);
-  tokenStore.setPermissions(perms);
-}
-
 export const AuthContext = createContext<AuthContextValue | null>(null);

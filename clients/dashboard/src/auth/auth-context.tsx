@@ -7,6 +7,14 @@ import { refreshAccessToken } from "@/lib/api-client";
 import { endImpersonation, getMyPermissions, startImpersonation } from "@/api/identity";
 import { AuthContext, type AuthContextValue, type AuthUser, type ImpersonationInfo } from "./auth-state";
 
+const fieldSlot = "GhaylGeo.dashboard.field.v1";
+function applyPermissions(perms: string[], previous: string | null) {
+  if (previous && previous === localStorage.getItem(fieldSlot) &&
+      !["View", "Export", "Inspect"].every(action => perms.includes("Permissions.Geo.Workspace." + action)))
+    localStorage.removeItem(fieldSlot);
+  tokenStore.setPermissions(perms);
+}
+
 // Permissions are NOT in the JWT (it carries only role names). They're fetched
 // from /api/v1/identity/permissions and cached in the token store; this builds
 // the user from the token's identity claims + that separately-hydrated list.
