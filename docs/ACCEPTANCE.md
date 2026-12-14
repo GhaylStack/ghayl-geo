@@ -1,6 +1,6 @@
 # Geo acceptance · قبول غيل جيو
 
-Private draft. [Scope decision](https://github.com/GhaylStack/ghayl-geo/pull/1) and [implementation](https://github.com/GhaylStack/ghayl-geo/pull/2). Each proved row covers the stated software scenario on the listed revisions. Device qualification, deployment and hosted CI are separate gates. External tiles and P2 geometry remain out of scope.
+Private draft. [Scope decision](https://github.com/GhaylStack/ghayl-geo/pull/1) and [implementation](https://github.com/GhaylStack/ghayl-geo/pull/2). Each proved row covers the stated software scenario on the listed revisions. Device qualification, deployment and hosted CI are separate gates. The additional P2 scenario covers local reference geometry. Server-side geometry editing and external tile services remain outside the tested scope.
 
 | ID | Priority | Criterion | Status | Remaining work | Owner | Tested SHA | Evidence path | Blocker |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -14,5 +14,6 @@ Private draft. [Scope decision](https://github.com/GhaylStack/ghayl-geo/pull/1) 
 | GEO-08 | P1 | Accept valid private evidence, reject metadata, bad types, oversize, foreign references and revoked reads. Return identical bytes | proved | Refresh definitions before deployment and repeat on target devices | Geo QA | 3ec07e9, 830949e, 4e5a23a | [HTTP](TEST-EVIDENCE.md#candidate-http) | None for recorded conditions |
 | GEO-09 | P1 | Denied or stale GPS preserves manual coordinates. Valid fix displays time and accuracy, relocation requires confirmation | proved | Qualify real GPS hardware and suspension separately | Geo QA | d21d311, 08befbc | [Browser](TEST-EVIDENCE.md#candidate-browser) | None for recorded conditions |
 | GEO-10 | P1 | Bounded encrypted local area, explicit freshness and source, two offline visits survive restart and sync twice exactly once. Review moves, logout, revocation and storage failures | proved | Repeat on operational field devices before rollout | Geo QA | 1da7a1b, d21d311, 08befbc | [Browser](TEST-EVIDENCE.md#candidate-browser) | None for recorded conditions |
+| GEO-11 | P2 | Draw local routes and areas, validate GeoJSON, intersect spatial queries with the authorized register, export and restore encrypted overlays | proved | Repeat the browser workflow with the deployed API and field devices | Geo QA | 7ccc886 | [Layers](TEST-EVIDENCE.md#local-geojson-layers) | None for local browser behavior |
 
 توثّق النتائج سيناريوهات البرمجيات ضمن بيئة الاختبار المحدّدة. يبقى التحقق من جهاز ميداني حقيقي وبيئة التشغيل وCI مستقلًا عن هذه النتائج.

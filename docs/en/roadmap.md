@@ -12,6 +12,6 @@ Complete device tests for lost connectivity, revocation and stale positions. Kee
 
 ## P2 · Further evaluation
 
-Consider polygons after geometry validation and spatial access checks.
+Local GeoJSON layers now support lines, polygons and spatial filters. Shared editing of server-side geometries and remote layer services remain open for evaluation.
 
 [Competitor evidence and rationale in English](../research/competitors.md) · [Known limitations](known-limitations.md)

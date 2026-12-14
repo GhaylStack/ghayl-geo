@@ -41,6 +41,18 @@ The grid fits both the image and filtered points. Check recognizable locations a
 
 The tab holds one local image. The browser converts pixels to a JPEG preview up to 2,048 pixels per side. No provider receives point coordinates. The image is excluded from GeoJSON and API writes. Hide it to save a points-only area. A new encrypted area includes the visible image, credit and license. Existing areas keep their previous content. Sync all visits before replacing an area. On the field page, use **Hide image** or **Show image** to compare against local points.
 
+## Local GeoJSON layers
+
+Use **Local GeoJSON layers** for reference routes, service areas and landmarks. The register still stores inspected point assets. Local features are independent overlays. An imported feature is never registered or sent to the server.
+
+1. Choose a UTF-8 GeoJSON FeatureCollection in longitude, latitude order. Use geographic WGS84 and two numbers per position. Point, LineString and Polygon features can share a file. A polygon may have an exterior and up to 11 holes. Each ring must close explicitly. The importer rejects self-intersections, overlapping or touching rings, duplicate adjacent positions and edges crossing the antimeridian. Correct an invalid feature and import again. The whole file is checked before adding a layer.
+2. To draw, enter a layer name, choose Route or Area, then choose **Draw on grid** and tap an existing grid. For keyboard entry or an empty register, enter one pair per line, for example `58.40,23.58` then `58.42,23.59`. Add a third distinct vertex for an area. Choose **Add shape**. Drawn areas close automatically.
+3. In **Find assets by feature**, choose a boundary or route. Area results include boundary points and exclude hole interiors. For a point or route, choose an approximate distance in metres. Distances use the closest point on a finite segment in a local tangent plane. Use short local routes away from the poles. These calculations are unsuitable for surveying or navigation.
+4. Search and category filters combine with the selected feature. Map, list, authorized asset download and new field area use that intersection. Export always requests fresh authorized server points and filters them locally. The server never receives the reference shape. Hiding or removing a layer clears the spatial filter.
+5. Use **Download layer** to save a portable, unencrypted copy of your own overlay. It includes IDs and properties. Save private files in approved storage. To retain layers offline, explicitly include them when saving a new encrypted field area. This includes complete visible layers and their properties, even outside the filtered asset set. On return to an empty layer panel in the same register, enter the passphrase and choose **Restore local layers**. This checks current field permission without syncing visits. Existing packs are unchanged until replaced.
+
+Limit each tab to four layers. Per file, use at most 256,000 bytes, 100 features and 2,000 positions, with at most 500 positions per line or polygon. Split multipart geometries and reproject non-WGS84 data before import. Export normalizes ring winding and excludes foreign metadata. Unsaved layers disappear on reload or when changing register.
+
 ## Disconnected visits
 
 1. With Inspect and Export, filter to 1–250 points. Check size and layer. Use a dedicated device and a unique passphrase of at least 12 characters. Save the area over HTTPS or localhost, then open the field page before leaving coverage.
