@@ -19,6 +19,9 @@ for (const locale of ["en-US", "ar-OM"]) {
       if (body.includes("image/jpeg") || body.includes("Local QA") || body.includes("NASA EOSDIS")) uploads.push(url.pathname);
     });
     await installShellMocks(page);
+    // Exercise the shipped same-origin configuration. The Vite development
+    // override points to a separate API origin and would invalidate this check.
+    await page.route("**/config.json*", route => route.fulfill({ path: "public/config.json" }));
     await page.route("**/api/v1/identity/permissions", route => route.fulfill({ json: permissions }));
     await page.route("**/api/v1/geo/units", route => route.fulfill({ json: [] }));
     await page.route("**/api/v1/geo/workspace", route => route.fulfill({

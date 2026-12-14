@@ -39,8 +39,11 @@ function classify(ring: Position[], p: Position) {
 }
 
 export class UnsupportedShape extends Error {
+  readonly issue: "splitShape" | "unsupportedShape";
+
   constructor(issue: "splitShape" | "unsupportedShape") {
     super(issue);
+    this.issue = issue;
   }
   row?: number;
 }

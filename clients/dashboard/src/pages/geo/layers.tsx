@@ -51,7 +51,7 @@ export function useVectorLayers() {
     } catch (reason) {
       const row = reason instanceof UnsupportedShape ? reason.row :
         reason instanceof Error && /^\d+$/.test(reason.message) ? reason.message : "";
-      const message = reason instanceof UnsupportedShape ? t(reason.message) : t("shapeError");
+      const message = reason instanceof UnsupportedShape ? t(reason.issue) : t("shapeError");
       setError(message + (row ? " · " + t("row") + " " + row : ""));
     } finally { setBusy(false); }
   }
@@ -73,7 +73,7 @@ export function useVectorLayers() {
       setText("");
       setDrawing(false);
       form.reset();
-    } catch (reason) { setError(reason instanceof UnsupportedShape ? t(reason.message) : t("shapeError")); }
+    } catch (reason) { setError(reason instanceof UnsupportedShape ? t(reason.issue) : t("shapeError")); }
   }
 
   function restore(saved: Layer[]) {

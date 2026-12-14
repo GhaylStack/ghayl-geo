@@ -39,3 +39,7 @@ A self-hosted server on a local network can work without public internet. P0 sti
 3. Change language and verify east remains east. Disable basemap access and confirm points, attribution where applicable, forms and filters remain usable. Disconnect the server and verify an attempted write shows an unsaved state. No offline success message is allowed.
 4. Verify read-only users cannot submit findings, unauthorized users cannot export and a second workspace cannot access records through direct IDs or spatial filters. Restart the server and verify authorized history survives.
 5. **P1 release gate.** After a permitted area download, disconnect, record two findings, restart the client and reconnect twice. Exactly two observations reach the server. Concurrent edits to the same asset location trigger review without silently replacing either version. Confirm no offline request targets public OSM raster tiles.
+
+## Workflow review · 2026-12-14
+
+[ArcGIS Field Maps Designer](https://doc.arcgis.com/en/field-maps/12.0/prepare-maps/configure-the-map.htm) documents configuring layers and collection forms before fieldwork. Geo brings a preparation step to bulk point entry. Check required fields, duplicate codes and capacity in the selected register while preserving the existing server validation and atomic write. This is a documentation review only. No competitor code or assets were used.

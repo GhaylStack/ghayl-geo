@@ -1,3 +1,4 @@
+import { seedAuthedSession, TEST_USER } from "../helpers/auth-seed";
 import { installShellMocks } from "../helpers/shell-mocks";
 import { expect, test } from "@playwright/test";
 
@@ -126,3 +127,55 @@ test("Geo import previews longitude first and dashboard sign-out locks the other
   await expect(field.locator("#unlock")).toBeVisible();
   expect(await field.evaluate(() => localStorage.getItem("GhaylGeo.dashboard.field.v1"))).toBeNull();
 });
+
+for (const ar of [true, false]) {
+  test("Geo checks all point rows locally and rechecks on correction " + ar, async ({ page }) => {
+    await page.setViewportSize({ width: ar ? 360 : 1280, height: 900 });
+    await seedAuthedSession(page, TEST_USER);
+    await page.addInitScript(dark => localStorage.setItem("GhaylGeo.theme", dark ? "dark" : "light"), ar);
+    await installShellMocks(page);
+    await page.route("**/api/v1/identity/permissions", route => route.fulfill({
+      json: ["Permissions.Geo.Workspace.Manage", "Permissions.Geo.Workspace.View"],
+    }));
+    const assets = [{ id: "old", code: "A01", label: "مسقط", category: "Park", latitude: 23, longitude: 58 }];
+    await page.route("**/api/v1/geo/units", route => route.fulfill({ json: [] }));
+    await page.route("**/api/v1/geo/workspace", route => route.fulfill({
+      json: { revision: 5, data: { assets, inspections: [] } },
+    }));
+    const uploads: unknown[] = [];
+    await page.route("**/api/v1/geo/import", route => {
+      uploads.push(route.request().postDataJSON());
+      return route.fulfill({ json: { revision: 6, data: { assets, inspections: [] } } });
+    });
+    await page.goto("/geo?culture=" + (ar ? "ar-OM" : "en-US"));
+    await page.locator("main summary").filter({ hasText: ar ? "تسجيل أصل" : "Register asset" }).press("Enter");
+    const point = (code: unknown, label = "حديقة") => ({
+      type: "Feature", geometry: { type: "Point", coordinates: [58, 23] }, properties: { code, label, category: "Park" },
+    });
+    const upload = (features: unknown[]) => page.locator("main input[accept*='geojson']:not(#geo-layer-file)").setInputFiles({
+      name: "review.geojson", mimeType: "application/geo+json",
+      buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features })),
+    });
+    const submit = page.getByRole("button", { name: ar ? /استيراد كل النقاط/ : /Import all points/ });
+    await upload([point(" a01 "), point("B02"), point(" b02 "), point(7), point("C", " ")]);
+    const issues = page.locator("main [role=alert] li");
+    await expect(issues).toHaveCount(4);
+    await expect(issues.first()).toContainText(ar ? "الرمز موجود" : "already in this register");
+    await expect(issues.nth(1)).toContainText(ar ? "العنصر رقم 2" : "row 2");
+    await expect(issues.nth(2)).toContainText("40");
+    await expect(issues.last()).toContainText("140");
+    await expect(submit).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await upload(Array.from({ length: 1000 }, (_, index) => point("G-" + index)));
+    await expect(page.locator("main [role=alert]")).toContainText("999");
+    await expect(submit).toHaveCount(0);
+    const features = [point("007"), point("ß"), point("SS")];
+    await upload(features);
+    await expect(page.locator("main tbody tr")).toHaveCount(3);
+    await expect(page.locator("main tbody tr").first()).toContainText("007");
+    expect(uploads).toHaveLength(0);
+    await submit.press("Enter");
+    await expect(submit).toHaveCount(0);
+    expect(uploads).toEqual([{ revision: 5, collection: { type: "FeatureCollection", features } }]);
+  });
+}

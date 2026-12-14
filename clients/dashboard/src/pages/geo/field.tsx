@@ -200,7 +200,7 @@ export function FieldPack({ aerial, layers, restoreLayers, subject, assets, revi
       setReview(undefined);
       setConflicts([]);
       setExists(!!localStorage.getItem(slot));
-      setStatus(error instanceof UnsupportedShape ? t(error.message) : t("syncFailed"));
+      setStatus(error instanceof UnsupportedShape ? t(error.issue) : t("syncFailed"));
     } finally { setBusy(false); }
   }
 

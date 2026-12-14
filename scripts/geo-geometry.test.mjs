@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseLayer, matches } from "../clients/dashboard/src/pages/geo/geometry.ts";
+import { parseLayer, matches, UnsupportedShape } from "../clients/dashboard/src/pages/geo/geometry.ts";
 
 const feature = (type, coordinates) => ({
   type: "Feature", id: "A-01", properties: { name: "مرفق", owner: { source: "Test" } },
@@ -24,9 +24,19 @@ test("invalid second feature aborts the entire layer and identifies its row", ()
     feature("Point", [181, 23]), feature("Point", [0, -91]), feature("Point", [null, 2]),
     feature("Point", [1, 2, 3]), feature("Point", ["0", 3]), feature("Point", [Infinity, 0]),
     feature("LineString", [[0, 0]]), feature("LineString", [[1, 2], [1, 2]]),
-    feature("LineString", [[179, 1], [-179, 1]]), feature("MultiPoint", [[1, 0]]),
   ]) assert.throws(() => parseLayer(collection(feature("Point", [0, 0]), bad), "x"), /^Error: 2$/);
   assert.throws(() => parseLayer({ ...collection(feature("Point", [0, 0])), crs: {} }, "x"));
+});
+
+test("unsupported features keep the specific recovery instruction and the failing row", () => {
+  for (const [bad, issue] of [
+    [feature("LineString", [[179, 1], [-179, 1]]), "splitShape"],
+    [feature("MultiPoint", [[1, 0]]), "unsupportedShape"],
+  ]) {
+    const input = collection(feature("Point", [0, 0]), bad);
+    assert.throws(() => parseLayer(input, "x"), error =>
+      error instanceof UnsupportedShape && error.issue === issue && error.row === 2 && error.message === issue);
+  }
 });
 
 test("reject unclosed, collinear, self-crossing, touching or backtracking polygon rings", () => {

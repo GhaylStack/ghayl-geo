@@ -65,3 +65,11 @@ See [limitations](known-limitations.md), [deployment](deployment.md) and [tests]
 ## Distance and geographic boundaries
 
 Choose a point and a radius such as 250 metres to find nearby assets. Across the date line, distance uses the shorter longitude difference. Edges at 180 and −180 degrees represent the same boundary. If a shape is unsupported, review the validation message. Your previous layer remains available.
+
+## Check an import before sending it
+
+Open **Register asset** in the intended register. Choose a UTF-8 FeatureCollection containing WGS84 Points. Each feature needs text properties `code` (40 characters), `label` (140) and `category` (80) at most. Keep leading zeros by writing codes as strings. Blank fields and null characters are invalid.
+
+Try two rows with `"A-01"` and `" a-01 "`. The second row points back to the first. A code already in the register is flagged even when a map filter hides it. The browser checks trimmed codes with ASCII case folding. The server performs the final Unicode comparison, authorization and revision checks. The register can hold 1,000 assets including existing records.
+
+The preview lists the first ten affected rows and counts any others. Correct the indicated fields and choose the file again, even if its name is unchanged. No rows are submitted during preview. Check longitude first and the remaining capacity, then select **Import all points**. If the server rejects the batch, reload the register and review the file again.

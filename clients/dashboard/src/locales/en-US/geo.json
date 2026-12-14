@@ -110,5 +110,13 @@
   "includeLayers": "Include complete visible layers and their properties in the encrypted area",
   "restoreLayers": "Restore local layers",
   "layersRestored": "Local layers restored. No visits were sent.",
-  "noStoredLayers": "This area contains no saved layers."
+  "noStoredLayers": "This area contains no saved layers.",
+  "importCheck": "Correct the file and choose it again. No points were sent.",
+  "importExisting": "Code already in this register",
+  "importRepeated": "Code repeated in this file. First used on row",
+  "importProperty": "Use nonblank text without null characters. Maximum length",
+  "importCapacity": "This batch exceeds the register limit of 1,000 assets. Remaining spaces",
+  "importCount": "Points ready for review",
+  "importRemaining": "Spaces left after import",
+  "importMore": "Additional rows to correct"
 }

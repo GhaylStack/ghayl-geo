@@ -1,8 +1,9 @@
 import { useVectorLayers } from "./layers";
-import { matches, position } from "./geometry";
+import { matches } from "./geometry";
+import { parsePoints, checkPoints } from "./point-import";
 import { AerialControls, type AerialLayer } from "./aerial";
 import { FieldPack } from "./field";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/auth/use-auth";
@@ -62,7 +63,6 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const [aerial, setAerial] = useState<AerialLayer>();
   const [location, setLocation] = useState("");
   const [fileError, setFileError] = useState(false);
-  const [invalidPoint, setInvalidPoint] = useState<number>();
   const [reading, setReading] = useState(false);
   const [selection, select] = useState("");
   const [filter, setFilter] = useState<Condition | "all">("all");
@@ -79,7 +79,9 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const selected = visible.find(asset => asset.id === selection) ?? visible[0];
   const photo = useFileUpload({ ownerType: "GeoAsset", ownerId: selected?.id, category: "Image",
     allowedExtensions: [".jpg", ".jpeg", ".png"], maxBytes: 5_242_880 });
-  const [preview, setPreview] = useState<{ collection: unknown; rows: string[][] }>();
+  const [batch, setBatch] = useState<ReturnType<typeof parsePoints>>();
+  const assets = query.data?.data.assets;
+  const preview = useMemo(() => batch && assets && checkPoints(batch.features, assets), [batch, assets]);
   const [retry, setRetry] = useState<{ edit: Edit; revision: number }>();
   if (query.isError) return <div role="alert">{t("loadFailed")} <Button onClick={() => void query.refetch()}>{t("retry")}</Button></div>;
   if (!query.data) return <p role="status">{t("loading")}</p>;
@@ -106,30 +108,13 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
     }
   };
   async function previewFile(file?: File) {
-    setPreview(undefined);
-    setInvalidPoint(undefined);
+    setBatch(undefined);
     setFileError(false);
     if (!file) return;
     setReading(true);
     try {
       if (file.size > 2_000_000) throw new Error();
-      const collection = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
-      if (collection?.type !== "FeatureCollection" || "crs" in collection || !Array.isArray(collection.features) ||
-        !collection.features.length || collection.features.length > 1000) throw new Error();
-      for (const [index, feature] of collection.features.entries()) {
-        try {
-          if (feature?.type !== "Feature" || "crs" in feature ||
-              feature.geometry?.type !== "Point" || "crs" in feature.geometry) throw new Error();
-          position(feature.geometry.coordinates);
-        } catch {
-          setInvalidPoint(index + 1);
-          return;
-        }
-      }
-      const rows = collection.features.map((item: { properties?: { code?: unknown }; geometry?: { coordinates?: unknown[] } }) =>
-        [item?.properties?.code, item?.geometry?.coordinates?.[0], item?.geometry?.coordinates?.[1]]
-          .map(v => typeof v === "number" || typeof v === "string" ? String(v).slice(0, 40) : "—"));
-      setPreview({ collection, rows });
+      setBatch(parsePoints(await file.arrayBuffer()));
     } catch { setFileError(true); }
     finally { setReading(false); }
   }
@@ -213,17 +198,34 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
         <Button disabled={blocked}>{t("register")}</Button>
       </form>
       <label className="block">{t("importHelp")}<Input type="file" accept=".geojson,.json" disabled={blocked}
-        onChange={event => void previewFile(event.target.files?.[0])} /></label>
-      {invalidPoint && <p role="alert">{t("pointsOnly")} · {t("row")} {invalidPoint}</p>}
-      {preview && <>
+        onChange={event => {
+          void previewFile(event.target.files?.[0]);
+          event.target.value = "";
+        }} /></label>
+      {batch && preview && (preview.issues.length || preview.available < 0 ? (
+        <div role="alert" className="space-y-2 rounded-lg border border-[var(--color-destructive)] p-3">
+          <strong>{t("importCheck")}</strong>
+          {preview.available < 0 && <p>{t("importCapacity")} · {preview.remaining}</p>}
+          <ul className="list-disc space-y-1 ps-5">
+            {preview.issues.slice(0, 10).map(issue => <li key={issue.row}>
+              {t("row")} {issue.row} · {issue.key === "importProperty" && <>{t(issue.field)} · </>}
+              {t(issue.key)}
+              {issue.key === "importProperty" && <> · {issue.limit}</>}
+              {issue.key === "importRepeated" && <> {issue.first}</>}
+            </li>)}
+          </ul>
+          {preview.issues.length > 10 && <p>{t("importMore")} · {preview.issues.length - 10}</p>}
+        </div>
+      ) : <>
+        <p role="status">{t("importCount")} · {preview.rows.length} · {t("importRemaining")} · {preview.available}</p>
         <div className="max-h-48 overflow-auto"><table className="w-full text-start">
           <thead><tr><th>#</th><th>{t("code")}</th><th>{t("longitude")}</th><th>{t("latitude")}</th></tr></thead>
           <tbody>{preview.rows.map((row, i) => <tr key={i}><td>{i+1}</td>
             {row.map((v, j) => <td dir="ltr" key={j}>{v}</td>)}</tr>)}</tbody>
         </table></div>
-        <Button disabled={blocked} onClick={() => save.mutate({ unit, revision, edit: { route: "import", collection: preview.collection } },
-          { onSuccess: () => setPreview(undefined) })}>{t("import")} · {preview.rows.length}</Button>
-      </>}
+        <Button disabled={blocked} onClick={() => save.mutate({ unit, revision, edit: { route: "import", collection: batch.collection } },
+          { onSuccess: () => setBatch(undefined) })}>{t("import")} · {preview.rows.length}</Button>
+      </>)}
     </details>}
     <div className={layout}>
       <label>{t("search")}<Input dir="auto" type="search" maxLength={140} value={q} onChange={e => setQuery(e.target.value)} /></label>
