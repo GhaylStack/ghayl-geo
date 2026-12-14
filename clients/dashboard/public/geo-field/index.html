@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<title>Ghayl Geo · غيل جيو</title><link rel="stylesheet" href="./field.css">
+<script type="module" src="./field.js"></script>
+</head>
+<body><main>
+<h1>Ghayl Geo · غيل جيو</h1>
+<form id="unlock"><label><span id="prompt"></span><input type="password" minlength="12" autocomplete="off" required></label><button id="open"></button></form>
+<p role="status" id="status"></p>
+<section hidden id="area">
+<p id="source"></p>
+<button id="imagery" type="button" hidden></button>
+<form id="visit">
+<label><span id="point"></span><select id="asset"></select></label>
+<svg id="grid" viewBox="0 0 300 200" aria-hidden="true"></svg>
+<output id="coordinates" dir="ltr"></output>
+<label><span id="condition"></span><select id="choice"><option id="repair" value="repair"></option><option id="good" value="good"></option></select></label>
+<label><span id="note"></span><textarea maxlength="300" required dir="auto"></textarea></label>
+<button id="queue"></button>
+</form>
+<ol id="pending"></ol><button id="lock" type="button"></button>
+</section>
+<a id="sync" href="/geo"></a>
+</main></body></html>
