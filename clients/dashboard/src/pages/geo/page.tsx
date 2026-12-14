@@ -168,9 +168,9 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
         </svg>
         {vectors.render(midX, midY, span)}
         {visible.map((asset, index) => <button key={asset.id} type="button"
-          title={asset.code} aria-label={asset.code + " · " + asset.label}
+          title={asset.code} aria-label={`${index + 1} · ${asset.code} · ${asset.label}`}
           aria-pressed={selected?.id === asset.id}
-          className="absolute grid size-7 place-items-center rounded-full border bg-[var(--color-card)] text-xs font-semibold focus-visible:z-20 focus-visible:outline-2 aria-pressed:z-10 aria-pressed:bg-[var(--color-primary)] aria-pressed:text-[var(--color-primary-foreground)]"
+          className="absolute grid size-7 place-items-center rounded-full border border-[var(--color-foreground)] bg-[var(--color-card)] text-xs font-semibold text-[var(--color-card-foreground)] focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black aria-pressed:z-10 aria-pressed:bg-[var(--brand-700)] aria-pressed:text-[var(--color-primary-foreground)]"
           style={{ left: (50 + 80 * (asset.longitude - midX) / span) + "%",
             top: (50 - 80 * (asset.latitude - midY) / span) + "%", transform: "translate(-50%, -50%)" }}
           onClick={() => select(asset.id)}>{index + 1}</button>)}

@@ -44,9 +44,10 @@ for (const locale of ["ar-OM", "en-US"]) {
     });
     await page.goto("/geo");
     await expect(page.getByRole("heading", { level: 1, name: locale === "ar-OM" ? "الأصول الميدانية" : "Field assets" })).toBeVisible();
-    const west = page.getByRole("button", { name: "W01 · West", exact: true });
-    const east = page.getByRole("button", { name: "E02 · East", exact: true });
-    await expect(east).toBeVisible();
+    const west = page.getByRole("button", { name: "1 · W01 · West", exact: true });
+    const east = page.getByRole("button", { name: "2 · E02 · East", exact: true });
+    await expect(west).toHaveText("1");
+    await expect(east).toHaveText("2");
     expect((await east.boundingBox())!.x).toBeGreaterThan((await west.boundingBox())!.x);
     const gps = page.getByRole("button", { name: locale === "ar-OM" ? "عرض موقعي مرة واحدة" : "Show my location once" });
     await gps.click();
@@ -59,7 +60,10 @@ for (const locale of ["ar-OM", "en-US"]) {
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar-OM" ? "rtl" : "ltr");
     await page.locator("main input[type=search]").last().fill("e02");
     await expect(west).toHaveCount(0);
-    await expect(east).toBeVisible();
+    const filteredEast = page.getByRole("button", { name: "1 · E02 · East", exact: true });
+    await expect(filteredEast).toHaveText("1");
+    await expect(filteredEast).toBeVisible();
+    await expect(filteredEast).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     await page.screenshot({ path: test.info().outputPath("geo.png"), fullPage: true });
     await expect(page.getByRole("button", { name: /GeoJSON/ })).toHaveCount(0);
