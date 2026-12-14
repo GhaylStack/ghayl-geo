@@ -61,3 +61,7 @@ Limit each tab to four layers. Per file, use at most 256,000 bytes, 100 features
 4. After confirmation erase the area. Sign-out, tenant changes and impersonation transitions remove the encrypted copy. Remote revocation cannot recall a disconnected copy. Opening the field page online or reconnecting an unlocked page rechecks access. A 403 clears that copy. For an expired session, return to the dashboard to renew before unlocking again. Expiry prevents unlock, with cleanup on the next valid unlock attempt. No passphrase recovery is available.
 
 See [limitations](known-limitations.md), [deployment](deployment.md) and [tests](testing.md).
+
+## Distance and geographic boundaries
+
+Choose a point and a radius such as 250 metres to find nearby assets. Across the date line, distance uses the shorter longitude difference. Edges at 180 and −180 degrees represent the same boundary. If a shape is unsupported, review the validation message. Your previous layer remains available.
