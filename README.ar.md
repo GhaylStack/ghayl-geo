@@ -6,7 +6,7 @@
 يستطيع المفتش تحديد نقطة مسجلة وتوثيق حالتها وتزويد المشرف بملف GeoJSON يضم النتائج المطلوبة.</p>
 
 <p align="center" dir="rtl">
-  <a href="https://ghaylstack.github.io/ghayl-geo/#tour"><strong>جرّب غيل جيو الآن ←</strong></a> ·
+  <a href="https://ghaylstack.github.io/ghayl-geo/#example"><strong>جرّب غيل جيو الآن ←</strong></a> ·
   <a href="https://github.com/GhaylStack/ghayl-geo/archive/refs/heads/preview.zip"><strong>نزّل المصدر ZIP</strong></a> ·
   <a href="https://ghaylstack.github.io/ghayl-geo/docs/ar/quickstart/"><strong>شغّل التطبيق محليًا ←</strong></a>
 </p>
