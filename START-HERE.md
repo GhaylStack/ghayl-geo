@@ -1,6 +1,6 @@
 # Ghayl Geo · غيل جيو
 
-[جرّب في المتصفّح](https://ghaylstack.github.io/ghayl-geo/#tour) · [Try in browser](https://ghaylstack.github.io/ghayl-geo/index.en.html#tour) · [المصدر · Source ZIP](https://github.com/GhaylStack/ghayl-geo/archive/refs/heads/codex/ghayl-experience.zip)
+[جرّب في المتصفّح](https://ghaylstack.github.io/ghayl-geo/#tour) · [Try in browser](https://ghaylstack.github.io/ghayl-geo/index.en.html#tour) · [المصدر · Source ZIP](https://github.com/GhaylStack/ghayl-geo/archive/refs/heads/preview.zip)
 
 ## العربية
 
