@@ -168,7 +168,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
         </svg>
         {vectors.render(midX, midY, span)}
         {visible.map((asset, index) => <button key={asset.id} type="button"
-          title={asset.code} aria-label={asset.code + " · " + asset.label}
+          title={asset.code} aria-label={`${index + 1} · ${asset.code} · ${asset.label}`}
           aria-pressed={selected?.id === asset.id}
           className="absolute grid size-7 place-items-center rounded-full border bg-[var(--color-card)] text-xs font-semibold focus-visible:z-20 focus-visible:outline-2 aria-pressed:z-10 aria-pressed:bg-[var(--color-primary)] aria-pressed:text-[var(--color-primary-foreground)]"
           style={{ left: (50 + 80 * (asset.longitude - midX) / span) + "%",
