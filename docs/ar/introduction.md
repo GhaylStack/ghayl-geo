@@ -14,4 +14,4 @@
 
 `Permissions.Geo.Workspace.View` · `Permissions.Geo.Workspace.Manage` · `Permissions.Geo.Workspace.Inspect` · `Permissions.Geo.Workspace.Export`
 
-يحتوي مستودع التطوير الخاص على مصدر التطبيق المستقل ويعتمد على النسخة المثبتة من [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b). [GitHub](https://github.com/GhaylStack/ghayl-geo) · [التشغيل السريع](quickstart.md)
+يحتوي مستودع التطوير على مصدر التطبيق المستقل ويعتمد على النسخة المثبتة من [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b). [GitHub](https://github.com/GhaylStack/ghayl-geo) · [التشغيل السريع](quickstart.md)

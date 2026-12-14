@@ -20,4 +20,4 @@ Each tenant and unit pair has one JSONB register. The zero UUID denotes the lega
 
 The API and DbMigrator share module registration. Apply migrations through DbMigrator. Use Contracts for cross-module references.
 
-[GitHub](https://github.com/GhaylStack/ghayl-geo/tree/codex/geo-release/src/Modules/Geo) · [Development](development.md)
+[GitHub](https://github.com/GhaylStack/ghayl-geo/tree/codex/ghayl-experience/src/Modules/Geo) · [Development](development.md)
