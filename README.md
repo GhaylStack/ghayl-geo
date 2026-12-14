@@ -13,6 +13,7 @@ A field inspector can locate a registered point, record its condition and give a
 
 <p align="center">
   <a href="https://ghaylstack.github.io/ghayl-geo/index.en.html#modules">Features</a> ·
+  <a href="https://ghaylstack.github.io/ghayl-geo/index.en.html#case">Decision exercise</a> ·
   <a href="https://ghaylstack.github.io/ghayl-geo/index.en.html#architecture">Architecture</a> ·
   <a href="https://ghaylstack.github.io/ghayl-geo/docs/en/">Developer handbook</a> ·
   <a href="START-HERE.md">Offline setup</a>
@@ -22,7 +23,7 @@ A field inspector can locate a registered point, record its condition and give a
   <a href="https://github.com/GhaylStack/ghayl-geo/actions/workflows/ci.yml"><img alt="Product CI · Pull requests" src="https://github.com/GhaylStack/ghayl-geo/actions/workflows/ci.yml/badge.svg?event=pull_request"></a>
 </p>
 
-<p align="center"><strong>English</strong> · <a href="README.ar.md">العربية</a> · <a href="RELEASE-CHECKLIST.md">Development preview</a></p>
+<p align="center"><strong>English</strong> · <a href="README.ar.md">العربية</a> · <a href="RELEASE-CHECKLIST.md">Release checklist</a></p>
 
 ## Explore Ghayl Geo
 
