@@ -7,6 +7,15 @@ test("WGS84 proximity across the antimeridian and unsupported paths", () => {
   expect(matches({ geometry, metres: 223 }, [-179.999, 0])).toBe(true);
   expect(matches({ geometry, metres: 222 }, [-179.999, 0])).toBe(false);
   expect(matches({ geometry: { type: "Point", coordinates: [-180, 15] }, metres: 0 }, [180, 15])).toBe(true);
+  for (const sign of [1, -1]) {
+    const edge = 180 * sign, adjacent = 179 * sign;
+    const query = { geometry: { type: "Polygon" as const, coordinates: [
+      [[adjacent, 0], [edge, 0], [edge, 1], [adjacent, 1], [adjacent, 0]] as [number, number][],
+    ] }, metres: 0 };
+    expect(matches(query, [-edge, 0.5])).toBe(true);
+    expect(matches(query, [-edge, 1.01])).toBe(false);
+    expect(matches(query, [-adjacent, 0.5])).toBe(false);
+  }
   expect(matches({ geometry: { type: "LineString", coordinates: [[-179.999, -1], [-179.999, 1]] },
     metres: 223 }, [179.999, 0])).toBe(true);
   expect(matches({ geometry: { type: "LineString", coordinates: [[-1, 0], [1, 0]] },

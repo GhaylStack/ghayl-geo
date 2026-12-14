@@ -138,7 +138,9 @@ export function parseLayer(input: unknown, fallback: string): Layer {
 export function matches({ geometry: g, metres }: SpatialQuery, p: Position): boolean {
   if (g.type === "Polygon") {
     const [outer, ...holes] = g.coordinates;
-    return classify(outer, p) !== "outside" && !holes.some(h => classify(h, p) === "inside");
+    const inside = (point: Position) =>
+      classify(outer, point) !== "outside" && !holes.some(h => classify(h, point) === "inside");
+    return inside(p) || (Math.abs(p[0]) === 180 && inside([-p[0], p[1]]));
   }
   const rad = Math.PI / 180, radius = 6371008.8;
   const delta = (degrees: number) => degrees > 180 ? degrees - 360 : degrees < -180 ? degrees + 360 : degrees;
