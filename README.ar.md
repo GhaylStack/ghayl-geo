@@ -2,18 +2,19 @@
   <a href="https://ghaylstack.github.io/ghayl-geo/"><img src="branding/showcase/cover-ar.svg" width="100%" alt="غيل جيو — الأصول الجغرافية والتفتيش"></a>
 </p>
 
-<p align="center" dir="rtl"><strong>حدّد الموقع وسجّل ما يحتاج إلى إصلاح.</strong><br>
-يستطيع المفتش تحديد نقطة مسجلة وتوثيق حالتها وتزويد المشرف بملف GeoJSON يضم النتائج المطلوبة.</p>
+<p align="center" dir="rtl"><strong>من الموقع على الخريطة إلى نتيجة الزيارة.</strong><br>
+اعرض نقاط التفتيش وحالة كل موقع على شبكة واحدة. حدّد المواقع القريبة التي لم تُفحص وسجّل النتيجة في موقعها، فيتجنّب الفريق تكرار الزيارة.</p>
 
 <p align="center" dir="rtl">
-  <a href="https://ghaylstack.github.io/ghayl-geo/#example"><strong>جرّب غيل جيو الآن ←</strong></a> ·
-  <a href="https://github.com/GhaylStack/ghayl-geo/archive/refs/heads/preview.zip"><strong>نزّل المصدر ZIP</strong></a> ·
-  <a href="https://ghaylstack.github.io/ghayl-geo/docs/ar/quickstart/"><strong>شغّل التطبيق محليًا ←</strong></a>
+  <a href="https://ghaylstack.github.io/ghayl-geo/#case"><strong>جرّب المثال ←</strong></a> ·
+  <a href="https://github.com/GhaylStack/ghayl-geo/releases/download/source-2026.12/ghayl-geo-2026.12-source.zip"><strong>نزّل المصدر ZIP</strong></a> ·
+  <a href="https://ghaylstack.github.io/ghayl-geo/#start"><strong>شغّل التطبيق محليًا ←</strong></a>
+  · <a href="https://github.com/GhaylStack/ghayl-geo/releases/download/source-2026.12/ghayl-geo-2026.12-source.zip.sha256">SHA-256</a>
 </p>
 
 <p align="center" dir="rtl">
   <a href="https://ghaylstack.github.io/ghayl-geo/#modules">المميزات</a> ·
-  <a href="https://ghaylstack.github.io/ghayl-geo/#case">جرّب قرارًا</a> ·
+  <a href="https://ghaylstack.github.io/ghayl-geo/#records">بيانات المثال</a> ·
   <a href="https://ghaylstack.github.io/ghayl-geo/#architecture">بنية النظام</a> ·
   <a href="https://ghaylstack.github.io/ghayl-geo/docs/ar/">دليل المطوّر</a> ·
   <a href="START-HERE.md">التجربة دون اتصال</a>
@@ -41,7 +42,9 @@
 
 ### جرّب التطبيق في المتصفّح
 
-[افتح المثال](https://ghaylstack.github.io/ghayl-geo/). حرّك مركز البحث شرقًا وقارن النقاط التي تقع داخل الدائرة. تظلّ مواقع التفتيش ثابتة. استخدم زر الإعادة للبدء من جديد. تعمل التجربة ببيانات افتراضية دون حساب.
+**[جولة تفتيش](https://ghaylstack.github.io/ghayl-geo/#case)** · يتفقد الفريق محطات ضخ موزّعة في مسقط. اختر نطاق البحث واعرض النقاط التي لم تُفحص بعد، ثم سجّل زيارة لترى كيف تتغيّر القائمة.
+
+[تمرين إضافي](https://ghaylstack.github.io/ghayl-geo/#example). حرّك مركز البحث شرقًا وقارن النقاط التي تقع داخل الدائرة. تظلّ مواقع التفتيش ثابتة. استخدم زر الإعادة للبدء من جديد. تعمل التجربة ببيانات افتراضية دون حساب.
 
 ### أول مهمة بعد التشغيل المحلي
 
@@ -77,9 +80,11 @@
 
 ### 1. جهّز بيئة العمل
 
-فكّ [ملف المصدر](https://github.com/GhaylStack/ghayl-geo/archive/refs/heads/preview.zip) في مسار قصير. افتح `site/index.html` لتجربة المثال دون اتصال. لتشغيل التطبيق كاملًا استخدم بيئة تطوير معزولة. ثبّت حزمة تطوير ‎.NET بالإصدار 11.0.101 وNode.js بالإصدار 26.14.0 وشغّل Docker بحاويات لينكس.
+نزّل [مصدر 2026.12](https://github.com/GhaylStack/ghayl-geo/releases/download/source-2026.12/ghayl-geo-2026.12-source.zip) و[ملف التحقق](https://github.com/GhaylStack/ghayl-geo/releases/download/source-2026.12/ghayl-geo-2026.12-source.zip.sha256). قارن بصمة الملف قبل فكّه وفق [خطوات البدء](START-HERE.md).
 
-شغّل Docker أولًا. احتفظ بنسخة احتياطية من البيانات الدائمة والمفاتيح قبل الترقية.
+فكّ ملف المصدر في مسار قصير. افتح `site/index.html` لتجربة المثال دون اتصال. لتشغيل التطبيق كاملًا استخدم بيئة تطوير معزولة. ثبّت حزمة تطوير ‎.NET بالإصدار 11.0.101 وNode.js بالإصدار 26.14.0 وشغّل Docker بحاويات لينكس. يعكس الدليل المضمّن في الملف نسخة الإصدار. يتوفّر [المثال الأحدث](https://ghaylstack.github.io/ghayl-geo/#case) على الموقع.
+
+شغّل Docker أولًا. قبل الترقية، احتفظ بنسخة احتياطية من البيانات الدائمة والمفاتيح وراجع [تعليمات ملكية قاعدة البيانات](deploy/docker/README.md).
 
 ### 2. افحص نسخة المصدر وشغّلها
 
@@ -103,7 +108,11 @@ if ($LASTEXITCODE) { throw "Preflight" }
 
 ## جودة الإصدار والتحقق
 
-[GitHub Actions](https://github.com/GhaylStack/ghayl-geo/actions) · [معايير القبول](docs/ACCEPTANCE.md) · [أدلة الاختبار](docs/TEST-EVIDENCE.md) · [قائمة الإصدار](RELEASE-CHECKLIST.md)
+اجتاز [إصدار المصدر 2026.12](https://github.com/GhaylStack/ghayl-geo/releases/tag/source-2026.12) سبعة فحوص معزولة، منها صلاحيات قاعدة البيانات والكتابة بعد الاستعادة. لم تشمل الفحوص تكاملات موقعك أو الأجهزة الميدانية أو بيئة الإنتاج.
+
+[اختبارات التطبيق](https://github.com/GhaylStack/ghayl-geo/actions/runs/49372694177) · [النشر والاستعادة](https://github.com/GhaylStack/ghayl-geo/actions/runs/49372692824)
+
+[GitHub Actions](https://github.com/GhaylStack/ghayl-geo/actions) · [معايير القبول](docs/ACCEPTANCE.md) · [سجل الاختبارات السابق](docs/TEST-EVIDENCE.md) · [قائمة الإصدار](RELEASE-CHECKLIST.md)
 
 قبل النشر، راجع [القيود المعروفة](KNOWN-LIMITATIONS.md) و[دليل النشر الآمن](docs/DEPLOY-HTTPS.md). تحقّق من إعدادات الأسرار والنسخ الاحتياطي والاستعادة في بيئة التشغيل المستهدفة.
 
@@ -119,7 +128,7 @@ if ($LASTEXITCODE) { throw "Preflight" }
 
 لبناء الدليل المحلي استخدم `npm ci --ignore-scripts` ثم `npm run docs:build`. افتح `site/index.html`.
 
-[دراسة المنافسين](docs/research/competitors.md) · [حالة التحقق](docs/TEST-EVIDENCE.md) · [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b)
+[دراسة المنافسين](docs/research/competitors.md) · [سجل الاختبارات السابق](docs/TEST-EVIDENCE.md) · [GhaylStack 1.1.0](https://github.com/GhaylStack/ghaylstack/tree/8de49efb83121816f5842628946ce6a6096fc94b)
 
 [رخصة MIT](LICENSE) · [NOTICE](NOTICE) · [إشعارات الأطراف الأخرى](THIRD-PARTY-NOTICES.md)
 
