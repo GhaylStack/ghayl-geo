@@ -144,6 +144,7 @@ def create(api, marker):
             state = client.call(ROUTE)
             rows = [r for r in state["data"]["assets"] if r["code"] == other]
             require(state["revision"] == revision + 2 and len(rows) == 1, "Recovered workspace write missing")
+            return other
     return verify
 
 
@@ -187,7 +188,10 @@ def recover(marker, verify):
         require(all(f"{k}={v}" in values for k, v in settings.items()), "Recovery overrides missing")
         binding = command("docker", "port", cid, "8080/tcp").decode().strip()
         require(re.fullmatch(r"127\.0\.0\.1:\d+", binding), "Unexpected recovery binding")
-        verify(Api(int(binding.split(":")[1])), recovered=True)
+        other = verify(Api(int(binding.split(":")[1])), recovered=True)
+        verify_database(db, other)
+        require(sql(SOURCE, f"SELECT count(*) FROM {TABLE} t WHERE strpos(row_to_json(t)::text, '{other}') > 0")
+                == b"0", "Recovery write reached the original database")
         require(sql(db, f"SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname='{db}' AND usename='{APP}')")
                 == b"t", "Missing recovery application connection")
     finally:
