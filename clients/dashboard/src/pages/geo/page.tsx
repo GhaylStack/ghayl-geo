@@ -1,3 +1,5 @@
+import { useVectorLayers } from "./layers";
+import { matches } from "./geometry";
 import { AerialControls, type AerialLayer } from "./aerial";
 import { FieldPack } from "./field";
 import { useState, type FormEvent } from "react";
@@ -56,6 +58,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const [category, setCategory] = useState("");
   const [q, setQuery] = useState("");
   const [locating, setLocating] = useState(false);
+  const vectors = useVectorLayers();
   const [aerial, setAerial] = useState<AerialLayer>();
   const [location, setLocation] = useState("");
   const [fileError, setFileError] = useState(false);
@@ -68,6 +71,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
   const latest = new Map(query.data?.data.inspections.map(item => [item.assetId, item.condition]));
   const term = q.trim().toUpperCase();
   const visible = (query.data?.data.assets ?? []).filter(asset =>
+    (!vectors.spatial || matches(vectors.spatial, [asset.longitude, asset.latitude])) &&
     (!category || asset.category === category) &&
     (asset.code.toUpperCase().includes(term) || asset.label.toUpperCase().includes(term)) &&
     (filter === "all" || (latest.get(asset.id) ?? "unknown") === filter));
@@ -135,6 +139,10 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
     xs.push(aerial.west, aerial.east);
     ys.push(aerial.south, aerial.north);
   }
+  for (const [x, y] of vectors.vertices) {
+    xs.push(x);
+    ys.push(y);
+  }
   const west = Math.min(...xs);
   const east = Math.max(...xs);
   const north = Math.max(...ys);
@@ -148,6 +156,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
     <div className={panel}>
       <h2 className="font-semibold">{t("grid")}</h2>
       <p>{t(aerial ? "aerialOrientation" : "orientation")}</p>
+      {vectors.drawing && <p role="status">{t("pickVertex")}</p>}
       <div dir="ltr" className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-muted)]">
         {aerial && <img src={aerial.image} alt={t("aerial")} draggable={false}
           className="absolute max-w-none" style={{
@@ -160,6 +169,7 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
           {Array.from({ length: 9 }, (_, idx) => (idx + 1) * 10).map(pos => <path key={pos}
             d={`M${pos} 0V100 M0 ${pos}H100`} fill="none" stroke="currentColor" strokeWidth="0.2" />)}
         </svg>
+        {vectors.render(midX, midY, span)}
         {visible.map((asset, index) => <button key={asset.id} type="button"
           title={asset.code} aria-label={asset.code + " · " + asset.label}
           aria-pressed={selected?.id === asset.id}
@@ -231,13 +241,16 @@ function Workspace({ subject, permissions, unit }: Access & { unit: string }) {
         aria-pressed={filter === key} variant={filter === key ? "default" : "outline"} onClick={() => setFilter(key)}>
         {t(key)}
       </Button>)}
-      {canExport && <Button disabled={download.isPending || !visible.length} onClick={() => download.mutate({ unit, condition: filter, category, q })}>{t("export")}</Button>}
+      {canExport && <Button disabled={download.isPending || !visible.length} onClick={() => download.mutate({ unit, condition: filter, category, q, spatial: vectors.spatial })}>{t("export")}</Button>}
     </div>
     <AerialControls onChange={setAerial} />
-    {canInspect && canExport && <FieldPack aerial={aerial} subject={subject} assets={visible} revision={revision}
-      filters={{ unit, category, q, condition: filter }} refresh={result => cache.setQueryData(queryKey, result)} />}
+    {vectors.controls}
+    {vectors.notice}
+    {canInspect && canExport && <FieldPack aerial={aerial} subject={subject} assets={visible}
+      layers={vectors.layers} restoreLayers={vectors.canRestore ? vectors.restore : undefined} revision={revision}
+      filters={{ unit, category, q, condition: filter, spatial: vectors.spatial }} refresh={result => cache.setQueryData(queryKey, result)} />}
     {download.isError && <p role="alert">{t("exportFailed")}</p>}
-    {!selected && aerial && map}
+    {!selected && (aerial || vectors.vertices.length > 0) && map}
     {!selected ? <p>{data.assets.length ? t("noMatch") : t("empty")}</p> : <>
       <section className="grid gap-4 md:grid-cols-2">
         {map}

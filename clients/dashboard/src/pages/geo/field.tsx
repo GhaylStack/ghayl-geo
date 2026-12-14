@@ -1,3 +1,4 @@
+import type { Layer } from "./geometry";
 import type { AerialLayer } from "./aerial";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,12 +13,13 @@ type Point = Asset & { id: string };
 type Visit = Extract<Edit, { route: "update" }>;
 type Pack = {
   scope: string; created: number; expires: number; revision: number;
-  assets: Point[]; pending: Visit[]; aerial?: AerialLayer;
+  assets: Point[]; pending: Visit[]; aerial?: AerialLayer; layers?: Layer[];
 };
 type Conflict = { edit: Visit; original: Point; live?: Point };
 type Feature = { id: string; geometry: { type: string; coordinates: number[] }; properties: Asset };
 type Vault = { erase: () => Promise<void>; check: () => void; data: Pack; save: (next: Pack) => Promise<void> };
 type Props = {
+  layers: Layer[]; restoreLayers?: (saved: Layer[]) => void;
   aerial?: AerialLayer; subject: string[]; assets: Point[]; revision: number; filters: Parameters<typeof fetchExport>[0];
   refresh: (result: ResponseData) => void;
 };
@@ -27,7 +29,7 @@ const modulePath = "/geo-field/vault.js";
 const project = ({ id, code, label, category, longitude, latitude }: Point) =>
   ({ id, code, label, category, longitude, latitude });
 
-export function FieldPack({ aerial, subject, assets, revision, filters, refresh }: Props) {
+export function FieldPack({ aerial, layers, restoreLayers, subject, assets, revision, filters, refresh }: Props) {
   const { t, i18n } = useTranslation("geo");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -47,13 +49,16 @@ export function FieldPack({ aerial, subject, assets, revision, filters, refresh 
   }, []);
   const scope = JSON.stringify([...subject, filters.unit]);
   const points = assets.map(project);
-  const size = new Blob([JSON.stringify({ assets: points, aerial })]).size;
+  const [include, setInclude] = useState(false);
+  const savedLayers = include && layers.length ? layers : undefined;
+  const size = new Blob([JSON.stringify({ assets: points, aerial, layers: savedLayers })]).size;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     // Capture choices before disabled controls disappear from the form submission.
     const submission = new FormData(form);
+    const restoring = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "restore";
     const pass = String(submission.get("pass"));
     const approved = new Set(submission.getAll("approve"));
     const session = tokenStore.getAccessToken();
@@ -78,6 +83,18 @@ export function FieldPack({ aerial, subject, assets, revision, filters, refresh 
       const access = await readFieldAccess(filters.unit);
       checkSession();
       if (JSON.stringify([access.tenant, access.actor, access.unit]) !== scope) throw new Error();
+      if (restoring) {
+        if (!opened || !restoreLayers) throw new Error();
+        opened.check();
+        if (!opened.data.layers?.length) {
+          setStatus(t("noStoredLayers"));
+          return;
+        }
+        restoreLayers(opened.data.layers);
+        form.reset();
+        setStatus(t("layersRestored"));
+        return;
+      }
       if (!opened) {
         const exported = await (await fetchExport(filters)).text();
         const features: Feature[] = JSON.parse(exported).features;
@@ -106,7 +123,7 @@ export function FieldPack({ aerial, subject, assets, revision, filters, refresh 
         });
         checkSession();
         const created = new Date().getTime();
-        await openVault(pass, { scope, created, expires: created + 86400000, revision, assets: points, pending: [], aerial });
+        await openVault(pass, { scope, created, expires: created + 86400000, revision, assets: points, pending: [], aerial, layers: savedLayers });
         setStatus(t("ready"));
         setExists(true);
         form.reset();
@@ -189,6 +206,10 @@ export function FieldPack({ aerial, subject, assets, revision, filters, refresh 
     <summary className="cursor-pointer font-semibold">{t("field")}</summary>
     <p>{t("retention")}</p>
     {aerial && <p>{t(exists ? "aerialExisting" : "aerialOffline")}</p>}
+    {!exists && layers.length > 0 && <label className="block">
+      <input type="checkbox" name="include-layers" checked={include} disabled={busy}
+        onChange={event => setInclude(event.target.checked)} /> {t("includeLayers")} · {layers.length}
+    </label>}
     {!exists && <p>{t("assets")} · {points.length}/250 · {size.toLocaleString(i18n.language)} {t("bytes")}</p>}
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
       {conflicts.map(({ edit, original, live }) => <label className="w-full break-words" key={review + ":" + edit.requestId}>
@@ -201,6 +222,9 @@ export function FieldPack({ aerial, subject, assets, revision, filters, refresh 
       <Button disabled={busy || (!exists && (!points.length || points.length > 250))}>
         {exists ? review === undefined ? t("sync") : t("confirmSync") : t("prepare")}
       </Button>
+      {exists && restoreLayers && <Button type="submit" name="restore" disabled={busy} variant="outline">
+        {t("restoreLayers")}
+      </Button>}
     </form>
     <p role="status">{busy ? t("loading") : status}</p>
     {exists && <div className="flex flex-wrap items-center gap-4">

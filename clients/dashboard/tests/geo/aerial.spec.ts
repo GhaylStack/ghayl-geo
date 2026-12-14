@@ -113,7 +113,7 @@ for (const locale of ["en-US", "ar-OM"]) {
     const packet = await page.evaluate(() => localStorage.getItem("GhaylGeo.dashboard.field.v1"));
     expect(packet).toBeTruthy();
     for (const value of [source, license, "Private observation", "data:image"]) expect(packet).not.toContain(value);
-    const paths = await page.evaluate(async () => (await (await caches.open("ghayl-geo-field-v4")).keys())
+    const paths = await page.evaluate(async () => (await (await caches.open("ghayl-geo-field-v5")).keys())
       .map(r => new URL(r.url).pathname));
     expect(paths.sort()).toEqual(["/geo-field/index.html", "/geo-field/field.js", "/geo-field/vault.js",
       "/geo-field/field.css", "/fonts/tajawal-arabic-400.woff2", "/fonts/tajawal-latin-400.woff2"].sort());

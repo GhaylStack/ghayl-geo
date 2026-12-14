@@ -1,3 +1,4 @@
+import { matches, type Position, type SpatialQuery } from "@/pages/geo/geometry";
 import { apiFetch } from "@/lib/api-client";
 
 export type Asset = { code: string; label: string; category: string; longitude: number; latitude: number };
@@ -30,14 +31,20 @@ export function saveWorkspace({ unit, revision, edit }: { unit: string; revision
   });
 }
 
-type Filters = { condition: Condition | "all"; unit: string; category: string; q: string };
-export async function fetchExport({ condition, unit, category, q }: Filters) {
+type Filters = { spatial?: SpatialQuery; condition: Condition | "all"; unit: string; category: string; q: string };
+export async function fetchExport({ condition, unit, category, q, spatial }: Filters) {
   const params = new URLSearchParams(scope(unit));
   if (condition !== "all") params.set("condition", condition);
   if (category) params.set("category", category);
   if (q.trim()) params.set("q", q.trim());
   const filter = "?" + params.toString();
-  return apiFetch<Blob>(base + "/export" + filter, { responseType: "blob", cache: "no-store" });
+  // Always reauthorize the server export. The selected geometry stays on this device.
+  const blob = await apiFetch<Blob>(base + "/export" + filter, { responseType: "blob", cache: "no-store" });
+  if (!spatial) return blob;
+  const collection = JSON.parse(await blob.text());
+  collection.features = collection.features.filter((feature: { geometry: { coordinates: Position } }) =>
+    matches(spatial, feature.geometry.coordinates));
+  return new Blob([JSON.stringify(collection)], { type: "application/geo+json" });
 }
 
 export async function exportAssets(filters: Filters) {

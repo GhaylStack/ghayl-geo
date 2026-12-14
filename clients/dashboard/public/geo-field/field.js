@@ -74,6 +74,12 @@ el("unlock").onsubmit = async event => {
     if (layer && (!layer.image.startsWith("data:image/jpeg;base64,") ||
         !(-180 <= layer.west && layer.west < layer.east && layer.east <= 180 &&
           -90 <= layer.south && layer.south < layer.north && layer.north <= 90))) return lock();
+    const overlays = data.layers ?? [];
+    const shapes = overlays.flatMap((collection, index) => collection.features.map(feature => {
+      const { type, coordinates } = feature.geometry;
+      const paths = type === "Polygon" ? coordinates : [type === "Point" ? [coordinates] : coordinates];
+      return { type, paths, color: ["#0369a1", "#be123c", "#047857", "#7e22ce"][index] };
+    }));
     let visible = Boolean(layer);
     const toggle = el("imagery");
     toggle.hidden = !layer;
@@ -89,6 +95,10 @@ el("unlock").onsubmit = async event => {
         xs.push(layer.west, layer.east);
         ys.push(layer.south, layer.north);
       }
+      for (const shape of shapes) for (const path of shape.paths) for (const [x, y] of path) {
+        xs.push(x);
+        ys.push(y);
+      }
       const mx = (Math.max(...xs) + Math.min(...xs)) / 2;
       const my = (Math.max(...ys) + Math.min(...ys)) / 2;
       const scale = Math.min(270 / Math.max(0.0001, Math.max(...xs) - Math.min(...xs)),
@@ -101,7 +111,27 @@ el("unlock").onsubmit = async event => {
         if (a === asset) dot.classList.add("current");
         return dot;
       });
-      el("grid").replaceChildren(...dots, dots[select.selectedIndex]);
+      const vectors = shapes.map(({ type, paths, color }) => {
+        const xy = ([x, y]) => [150 + (x - mx) * scale, 100 - (y - my) * scale];
+        const node = document.createElementNS("http://www.w3.org/2000/svg", type === "Point" ? "rect" : "path");
+        if (type === "Point") {
+          const [x, y] = xy(paths[0][0]);
+          node.setAttribute("x", x - 3);
+          node.setAttribute("y", y - 3);
+          node.setAttribute("width", 6);
+          node.setAttribute("height", 6);
+        } else {
+          node.setAttribute("d", paths.map(path => "M" + path.map(v => xy(v).join(",")).join("L") +
+            (type === "Polygon" ? "Z" : "")).join(" "));
+        }
+        node.setAttribute("fill", type === "LineString" ? "none" : color);
+        node.setAttribute("fill-rule", "evenodd");
+        node.setAttribute("fill-opacity", type === "Point" ? 1 : 0.25);
+        node.setAttribute("stroke", color);
+        node.setAttribute("stroke-width", 2);
+        return node;
+      });
+      el("grid").replaceChildren(...vectors, ...dots, dots[select.selectedIndex]);
       if (visible) {
         const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
         image.setAttribute("href", layer.image);
@@ -120,6 +150,8 @@ el("unlock").onsubmit = async event => {
       ? t("Local WGS84 image", "صورة WGS84 محلية") + " · " + layer.source + " · " + layer.license
       : t("Local WGS84 points · no basemap","نقاط WGS84 محلية · دون خريطة أساس")) +
       " · " + new Date(data.created).toLocaleString(document.documentElement.lang);
+    if (overlays.length) el("source").textContent += t(" · Local layers · ", " · الطبقات المحلية · ") +
+      overlays.map(item => item.name).join(" · ");
     function render() {
       el("status").textContent = t("Pending on device · ","بانتظار المزامنة · ") + data.pending.length;
       el("pending").replaceChildren(...data.pending.map(edit => {

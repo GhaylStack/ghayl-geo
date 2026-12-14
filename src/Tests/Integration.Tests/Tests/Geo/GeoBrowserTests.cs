@@ -54,8 +54,8 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
                 return;
             }
             context.Response.ContentType = "text/javascript";
-            await context.Response.WriteAsync(worker.Replace("ghayl-geo-field-v3", "ghayl-geo-field-v0", StringComparison.Ordinal)
-                .Replace("ghayl-geo-field-v4", "ghayl-geo-field-v3", StringComparison.Ordinal));
+            await context.Response.WriteAsync(worker.Replace("ghayl-geo-field-v4", "ghayl-geo-field-v0", StringComparison.Ordinal)
+                .Replace("ghayl-geo-field-v5", "ghayl-geo-field-v4", StringComparison.Ordinal));
         });
         app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
         app.MapGet("/geo", () => Microsoft.AspNetCore.Http.Results.File(Path.Combine(dist, "index.html"), "text/html"));
@@ -190,7 +190,7 @@ public sealed class GeoBrowserTests(GhaylWebApplicationFactory factory)
         await second.SetOfflineAsync(false);
         Volatile.Write(ref upgrade, true);
         await page.EvaluateAsync("async () => { const r = await navigator.serviceWorker.ready; await r.update(); }");
-        await page.WaitForFunctionAsync("async () => (await caches.has('ghayl-geo-field-v4')) && !(await caches.has('ghayl-geo-field-v3'))");
+        await page.WaitForFunctionAsync("async () => (await caches.has('ghayl-geo-field-v5')) && !(await caches.has('ghayl-geo-field-v4'))");
         await second.SetOfflineAsync(true);
         await page.ReloadAsync();
         await page.Locator("input").FillAsync(pass);

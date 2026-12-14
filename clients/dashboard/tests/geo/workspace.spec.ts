@@ -85,7 +85,7 @@ test("Geo import previews longitude first and dashboard sign-out locks the other
   await page.goto("/geo");
   const point = { code: "A-01", label: "مرفق", category: "Park" };
   const feature = { type: "Feature", geometry: { type: "Point", coordinates: [58.4059, 23.588] }, properties: point };
-  await page.locator("main input[accept*='geojson']").setInputFiles({
+  await page.locator("main input[accept*='geojson']:not(#geo-layer-file)").setInputFiles({
     name: "points.geojson", mimeType: "application/geo+json",
     buffer: Buffer.from(JSON.stringify({ type: "FeatureCollection", features: [feature] })),
   });
