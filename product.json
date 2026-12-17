@@ -12,7 +12,7 @@
   "unit_project": "Geo.Tests",
   "e2e_test": "tests/geo/workspace.spec.ts",
   "integration_filter": "FullyQualifiedName~GeoWorkspaceHttpTests",
-  "stage": "development-preview",
+  "stage": "released",
   "execution": {
     "model": "gpt-6.3-astra",
     "reasoning_effort": "medium",
