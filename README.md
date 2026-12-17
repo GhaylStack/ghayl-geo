@@ -7,9 +7,9 @@ See inspection points and their status together. Find nearby sites still awaitin
 
 <p align="center">
   <a href="https://ghaylstack.github.io/ghayl-geo/index.en.html#case"><strong>Try the scenario →</strong></a> ·
-  <a href="https://github.com/GhaylStack/ghayl-geo/releases/download/source-2026.12/ghayl-geo-2026.12-source.zip"><strong>Download source ZIP</strong></a> ·
+  <a href="https://github.com/GhaylStack/ghayl-geo/archive/refs/tags/v1.0.0.zip"><strong>Source ZIP · v1.0.0</strong></a> ·
   <a href="https://ghaylstack.github.io/ghayl-geo/index.en.html#start"><strong>Run locally →</strong></a>
-  · <a href="https://github.com/GhaylStack/ghayl-geo/releases/download/source-2026.12/ghayl-geo-2026.12-source.zip.sha256">SHA-256</a>
+  · <a href="CHANGELOG.md">Release history</a>
 </p>
 
 <p align="center">
