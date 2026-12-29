@@ -30,7 +30,7 @@ const catalogFiles = (locale: string): string[] =>
     .sort();
 
 // One entry per shipped namespace. Add new namespaces here as each wave lands.
-const NAMESPACES = ["common", "auth", "settings", "identity", "overview", "subscription", "activity", "catalog", "tickets", "files", "audits", "commandPalette", "notifications", "system", "chat", "health", "organizations", "workflows", "reports"];
+const NAMESPACES = ["common", "auth", "settings", "identity", "overview", "subscription", "activity", "catalog", "tickets", "files", "audits", "commandPalette", "notifications", "system", "chat", "health", "organizations", "workflows", "reports", "geo"];
 const translatedLocales = ["pt-BR", "ar-OM"];
 const PLURAL_SUFFIXES = ["zero", "one", "two", "few", "many", "other"] as const;
 
